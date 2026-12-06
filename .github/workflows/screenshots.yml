@@ -1,0 +1,57 @@
+# Builds the standalone app, runs it under a virtual display with software OpenGL, takes screenshots by running
+# docs/screenshots/shoot.sh and commits the PNGs to docs/images/ on the branch it ran on.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libasound2-dev libfreetype6-dev libgl1-mesa-dev libcurl4-openssl-dev \
+            libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev \
+            xvfb libgl1-mesa-dri libglx-mesa0 xdotool imagemagick x11-utils
+
+      - name: Cache the standalone build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: effects/builds/linux_vst/build/VialFX
+          key: standalone-${{ hashFiles('src/**', 'effects/builds/linux_vst/**', 'effects/JuceLibraryCode/**') }}
+
+      - name: Build the standalone
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          make -C effects/builds/linux_vst Standalone CONFIG=Release AR=gcc-ar \
+            SIMDFLAGS="-msse2" GLFLAGS="" BUILD_DATE="$(date +'%Y %m %d %H %M')" > build.log 2>&1 \
+            || { tail -n 40 build.log; exit 1; }
+
+      - name: Take the screenshots
+        run: |
+          chmod +x effects/builds/linux_vst/build/VialFX
+          xvfb-run -a -s "-screen 0 1600x1000x24 +extension GLX +render -noreset" \
+            bash docs/screenshots/shoot.sh "$PWD/effects/builds/linux_vst/build/VialFX" "$PWD/shots-out"
+          ls -l shots-out
+
+      - name: Commit the images
+        run: |
+          mkdir -p docs/images
+          cp shots-out/*.png docs/images/ || true
+          cp shots-out/run.log docs/screenshots/last-run.log
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/images docs/screenshots/last-run.log
+          git commit -m "Screenshots (automated)" || exit 0
+          git push
