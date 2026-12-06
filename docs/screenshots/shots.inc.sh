@@ -1,6 +1,7 @@
-click 278 85; shot 01-effects-empty 3
-click 389 85; shot 02-matrix 3
-click 499 85; shot 03-advanced 3
-click 167 85
-click 1082 85; shot 04-preset-menu 2
-xdotool key Escape
+click 278 85; sleep 1
+click 212 134; shot 10-add-menu 2
+xdotool key Down Return; shot 11-one-effect 3
+click 212 134; sleep 1
+for i in $(seq 1 12); do xdotool key Down; done; xdotool key Return; shot 12-two-effects 3
+click 212 134; sleep 1
+for i in $(seq 1 15); do xdotool key Down; done; xdotool key Return; shot 13-three-effects 3
