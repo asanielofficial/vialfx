@@ -1,19 +1,58 @@
 # VialFX
 
-VialFX is an audio effect plugin: two modelled filters, a rack of sixteen effects (up to 32 copies of each, groupable into bins and parallel paths), up to 32 LFOs and 32 envelopes, and two
-audio inputs (main and sidechain) that can each be warped, spectrally morphed and routed to the filters, the
-effects or straight to the output. It is built from GPLv3 synthesizer source code (see
-[NOTICE.md](NOTICE.md) for the origin of the code).
+VialFX is an audio effect plugin: two modelled filters, a rack of sixteen effects (up to 32 copies of each,
+groupable into bins and parallel paths), up to 32 LFOs and 32 envelopes, and two audio inputs (main and
+sidechain) that can each be warped, spectrally morphed and routed to the filters, the effects or straight to the
+output. It is built from GPLv3 synthesizer source code (see [NOTICE.md](NOTICE.md) for the origin of the code).
 
-> **Install:** use **VialLauncher** to install and update VialFX. Manual downloads are zips (no installers).
->
-> **Status:** version 1.6. VST3, CLAP and LV2 builds for Linux, macOS and Windows and an Audio Unit (AU) build for macOS are produced by CI, and the plugin passes pluginval.
+> **Install with VialLauncher.** VialLauncher installs and updates VialFX for you. If you download a zip yourself,
+> see [Manual installation](#manual-installation).
+
+**Contents:** [Download](#download) · [Features](#features) · [Window and skins](#window-and-skins) ·
+[Building](#building) · [Tests](#tests) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Download
 
-The current stable version is [**VialFX 1.6**](https://github.com/asanielofficial/vialfx/releases/latest): install it with **VialLauncher**, or download the zips (VST3, CLAP and LV2 for Windows, macOS and Linux, plus AU for macOS). AU and LV2 are lightly tested; please report problems.
+| | VST3 | CLAP | LV2 | AU |
+| --- | :-: | :-: | :-: | :-: |
+| Windows (x64) | yes | yes | yes | n/a |
+| macOS (Apple silicon and Intel) | yes | yes | yes | yes |
+| Linux (x64) | yes | yes | yes | n/a |
 
-The newest `main` commit that built on all three platforms is published as the [nightly pre-release](https://github.com/asanielofficial/vialfx/releases/tag/nightly) (zips of VST3, CLAP and LV2 for Linux, macOS and Windows, plus macOS AU; no installers, use VialLauncher). These builds are unsigned and meant for testing. Every CI run also attaches its builds as artifacts.
+The current stable version is [**VialFX 1.6**](https://github.com/asanielofficial/vialfx/releases/latest). Each
+format is a separate zip. AU and LV2 are lightly tested in real hosts; please report problems.
+
+The newest `main` commit that built on all three platforms is published as the
+[nightly pre-release](https://github.com/asanielofficial/vialfx/releases/tag/nightly). Nightly builds are unsigned
+and meant for testing. Every CI run also attaches its builds as artifacts.
+
+The plugin reports its latency to the host: zero unless a spectral mode is active (see
+[Spectral morph](#spectral-morph)).
+
+### Manual installation
+
+Unzip, copy the plugin to your system plug-in folder and rescan plug-ins in your DAW.
+
+| Format | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| VST3 | `C:\Program Files\Common Files\VST3` | `/Library/Audio/Plug-Ins/VST3` or `~/Library/Audio/Plug-Ins/VST3` | `~/.vst3` or `/usr/lib/vst3` |
+| CLAP | `C:\Program Files\Common Files\CLAP` | `/Library/Audio/Plug-Ins/CLAP` or `~/Library/Audio/Plug-Ins/CLAP` | `~/.clap` or `/usr/lib/clap` |
+| LV2 | `C:\Program Files\Common Files\LV2` | `/Library/Audio/Plug-Ins/LV2` or `~/Library/Audio/Plug-Ins/LV2` | `~/.lv2` or `/usr/lib/lv2` |
+| AU | n/a | `/Library/Audio/Plug-Ins/Components` or `~/Library/Audio/Plug-Ins/Components` | n/a |
+
+The builds are unsigned. Windows may show a SmartScreen warning (More info > Run anyway). On macOS, right-click
+the plug-in or open it once from System Settings > Privacy & Security to allow it; if macOS still refuses, remove
+the quarantine flag with `xattr -dr com.apple.quarantine <plug-in>`.
+
+## Quick start
+
+1. Load VialFX as an effect on a track. The **main** input is the track's audio; the **sidechain** input is
+   switched off until you turn it on and route a sidechain to it in your host.
+2. Pick a destination under each input's spectrum display (filters, effects rack or direct out).
+3. Add effects with **ADD EFFECT** on the effects tab and drag the rows to reorder them.
+4. Drag any modulation source (an LFO, envelope, random, macro or MIDI source) onto a knob to modulate it.
+5. Right-click a parameter to assign it to one of the 64 host automation slots.
+6. Save your sound as a `.vialfx` preset from the preset browser.
 
 ## Features
 
@@ -132,9 +171,9 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
 
 ### Effects rack
 
-- **Sixteen effect types:** Chorus, Compressor, Delay, Distortion, EQ, Filter, Flanger, Morph, Phaser and Reverb, plus
-  **Pitch Shifter** (granular, multiband granular, retro and spectral engines with formant control), **Utility** (gain,
-  pan, width, Haas, mono bass, phase invert, DC filter and a level meter), **Freq Shifter**, **Vibrato** and
+- **Sixteen effect types:** Chorus, Compressor, Delay, Distortion, EQ, Filter, Flanger, Morph, Phaser, Reverb,
+  **Pitch Shifter** (granular, multiband granular, retro and spectral engines with formant control), **Utility**
+  (gain, pan, width, Haas, mono bass, phase invert, DC filter and a level meter), **Freq Shifter**, **Vibrato**,
   **Tremolo** and **Resonator**. Each can be added as many times as you like (up to 32 copies).
 - **Resonator:** a tuned resonator that rings the incoming audio at the notes you play. Four styles (Comb, Modal,
   String, Formant), up to 16 voices, Key Track (Off, or MIDI to follow incoming notes), Tune / Fine, Resonance, Damping,
@@ -149,7 +188,7 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
   (source, amount, polarity, stereo, bypass and mapping curve) from LFOs, macros, randoms and envelopes.
 
 - The effects tab starts blank. **ADD EFFECT** (top of the left panel) adds a Chorus, Compressor, Delay,
-  Distortion, EQ, Filter, Flanger, Phaser, Reverb, Pitch Shifter, Utility, Freq Shifter, Vibrato, Tremolo, Resonator or Morph (the spectral morph and distortion warp of the input panels as an effect) to the end of the chain. The same effect can be added
+  Distortion, EQ, Filter, Flanger, Morph, Phaser, Reverb, Pitch Shifter, Utility, Freq Shifter, Vibrato, Tremolo or Resonator (the spectral morph and distortion warp of the input panels as an effect) to the end of the chain. The same effect can be added
   several times (up to 32 copies of each type; copies past the eighth are built the first time they are added); every copy is a full set of automatable, modulatable
   parameters named e.g. `chorus_2_dry_wet`.
 - Rows in the left panel can be dragged to reorder the chain, and clicking one scrolls to that effect. Both
@@ -209,7 +248,7 @@ resized.
 
 - **Bins:** the interface is grouped into bins (Header, Input, Filters, Envelopes, LFO, Voice/MIDI, Effects,
   Matrix, Browser, Overlays), plus a Global bin for the base skin. The Effects bin edits every effect module together, and each module (Chorus, Compressor, Delay,
-  Distortion, Equalizer, Filter, Flanger, Phaser, Reverb, Morph) also has its own sub-bin. Each bin lists its colour and value
+  Distortion, Equalizer, Filter, Flanger, Phaser, Reverb, Morph, Pitch Shifter, Utility, Freq Shifter, Vibrato, Tremolo, Resonator) also has its own sub-bin. Each bin lists its colour and value
   overrides; **+ Add override** adds more.
 - **Colour picker:** hex (AARRGGBB), RGB and alpha. Undo/redo, Save and Import work on `.vialskin` files.
 - **Hover outline:** while the editor is open, hovering the plugin (or a bin in the editor) draws a dashed
@@ -225,39 +264,25 @@ resized.
 
 ## Building
 
-### Linux (VST3)
+The full instructions for every platform and format (VST3, CLAP, LV2 and AU), the CI workflows and the release
+steps are in [docs/BUILDING.md](docs/BUILDING.md). The short version for Linux:
 
 ```
-sudo apt-get install build-essential pkg-config libasound2-dev libfreetype6-dev libgl1-mesa-dev \
+sudo apt-get install build-essential pkg-config cmake libasound2-dev libfreetype6-dev libgl1-mesa-dev \
   libcurl4-openssl-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev
 make -C effects/builds/linux_vst VST3 CONFIG=Release AR=gcc-ar SIMDFLAGS="-msse2" GLFLAGS=""
 ```
 
-The result is `effects/builds/linux_vst/build/VialFX.vst3`.
-
-For LV2, run this afterwards (it reuses the build above; needs a display, so use `xvfb-run -a` on a headless machine):
-
-```
-make -C effects/builds/linux_vst -f lv2.mk lv2 CONFIG=Release AR=gcc-ar SIMDFLAGS="-msse2" GLFLAGS=""
-```
-
-The result is the bundle `effects/builds/linux_vst/build/VialFX.lv2`.
-
-### Windows (VST3)
-
-Open `effects/builds/vs17` with Visual Studio 2022, or use the MSBuild steps in
-`.github/workflows/build.yml`.
-
-### macOS (VST3 and AU)
-
-See `.github/workflows/build.yml` for the Xcode build steps.
+The result is `effects/builds/linux_vst/build/VialFX.vst3`. Windows builds with Visual Studio 2022
+(`effects/builds/vs17`), macOS with Xcode (project generated from `effects/vial_fx.jucer`).
 
 ## Tests
 
 `make -C effects/tests` builds and runs a headless engine test (no GUI, OpenGL or audio device needed). It
-checks passthrough level, both filters and their routing, key tracking, every filter model, all nine effects,
-oversampling, LFO and envelope behaviour without MIDI, input destinations, and CPU use. CI runs it before
-every Linux build, then validates the plugin with pluginval and checks the binary for forbidden branding.
+checks passthrough level, both filters and their routing, key tracking, every filter model, every effect
+(including the Resonator), oversampling, LFO and envelope behaviour without MIDI, input destinations, and CPU
+use. CI runs it before every Linux build, then validates the plugin with pluginval and checks the binary for
+forbidden branding.
 
 ## Acknowledgements
 
@@ -265,7 +290,7 @@ every Linux build, then validates the plugin with pluginval and checks the binar
 
 **-LightningPig** made the art for VialFX, including the logo. Thank you for giving the plugin its look.
 
-**Every tester.** Thank you to everyone who installed early builds, reported bugs, sent screenshots and told us what felt wrong. Much of what is in 1.1 exists because of your feedback.
+**Every tester.** Thank you to everyone who installed early builds, reported bugs, sent screenshots and told us what felt wrong. Much of what is in VialFX exists because of your feedback.
 
 ## License
 
