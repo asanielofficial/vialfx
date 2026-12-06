@@ -9,7 +9,7 @@ output. It is built from GPLv3 synthesizer source code (see [NOTICE.md](NOTICE.m
 > see [Manual installation](#manual-installation).
 
 **Contents:** [Download](#download) · [Features](#features) · [Window and skins](#window-and-skins) ·
-[Building](#building) · [Tests](#tests) · [Acknowledgements](#acknowledgements) · [License](#license)
+[User guide](docs/USER_GUIDE.md) · [Building](#building) · [Tests](#tests) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Download
 
@@ -44,6 +44,8 @@ The builds are unsigned. Windows may show a SmartScreen warning (More info > Run
 the plug-in or open it once from System Settings > Privacy & Security to allow it; if macOS still refuses, remove
 the quarantine flag with `xattr -dr com.apple.quarantine <plug-in>`.
 
+![VialFX](docs/images/voice-tab.png)
+
 ## Quick start
 
 1. Load VialFX as an effect on a track. The **main** input is the track's audio; the **sidechain** input is
@@ -53,6 +55,8 @@ the quarantine flag with `xattr -dr com.apple.quarantine <plug-in>`.
 4. Drag any modulation source (an LFO, envelope, random, macro or MIDI source) onto a knob to modulate it.
 5. Right-click a parameter to assign it to one of the 64 host automation slots.
 6. Save your sound as a `.vialfx` preset from the preset browser.
+
+The [user guide](docs/USER_GUIDE.md) walks through the interface with screenshots.
 
 ## Features
 
@@ -171,6 +175,8 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
 
 ### Effects rack
 
+![The effects rack](docs/images/effects-rack.png)
+
 - **Sixteen effect types:** Chorus, Compressor, Delay, Distortion, EQ, Filter, Flanger, Morph, Phaser, Reverb,
   **Pitch Shifter** (granular, multiband granular, retro and spectral engines with formant control), **Utility**
   (gain, pan, width, Haas, mono bass, phase invert, DC filter and a level meter), **Freq Shifter**, **Vibrato**,
@@ -206,6 +212,8 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
   their old order.
 
 ### Modulation
+
+![The modulation matrix](docs/images/modulation-matrix.png)
 
 - **Scale:** up to 32 LFOs, 32 envelopes and 16 random LFOs (scrolling tab row) and 8 macros (expandable second
   column). Older presets still load.

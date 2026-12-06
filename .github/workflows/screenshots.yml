@@ -1,5 +1,5 @@
 # Builds the standalone app, runs it under a virtual display with software OpenGL, takes screenshots by running
-# docs/screenshots/shoot.sh and commits the PNGs to docs/images/ on the branch it ran on.
+# docs/screenshots/shoot.sh and commits the raw PNGs to docs/screenshots/raw/ on the branch it ran on.
 name: Screenshots
 
 on:
@@ -47,11 +47,11 @@ jobs:
 
       - name: Commit the images
         run: |
-          mkdir -p docs/images
-          cp shots-out/*.png docs/images/ || true
+          mkdir -p docs/screenshots/raw
+          cp shots-out/*.png docs/screenshots/raw/ || true
           cp shots-out/run.log docs/screenshots/last-run.log
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add docs/images docs/screenshots/last-run.log
+          git add docs/screenshots/raw docs/screenshots/last-run.log
           git commit -m "Screenshots (automated)" || exit 0
           git push
