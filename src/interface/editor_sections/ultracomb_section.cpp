@@ -84,7 +84,10 @@ class UltracombViewer : public OpenGlLineRenderer {
 
       const int full = static_cast<int>(multiplier);
       const float fraction = multiplier - full;
-      const int used = std::min(full + (fraction > 1.0e-4f ? 1 : 0), vital::Ultracomb::kMaxStages);
+      // (copies of the constants: std::min and std::max take references, which need a definition under C++14)
+      const int max_stages = vital::Ultracomb::kMaxStages;
+      const float top_db = kTopDb, bottom_db = kBottomDb;
+      const int used = std::min(full + (fraction > 1.0e-4f ? 1 : 0), max_stages);
 
       for (int i = 0; i < kResolution; ++i) {
         const float x = i / (kResolution - 1.0f);
@@ -111,8 +114,8 @@ class UltracombViewer : public OpenGlLineRenderer {
         const Complex total = Complex(1.0f, 0.0f) + (mixed - Complex(1.0f, 0.0f)) * band;
 
         float db = 20.0f * std::log10(std::max(std::abs(total), 1.0e-4f));
-        db = std::min(std::max(db, kBottomDb), kTopDb);
-        float y = (kTopDb - db) / (kTopDb - kBottomDb);
+        db = std::min(std::max(db, bottom_db), top_db);
+        float y = (top_db - db) / (top_db - bottom_db);
         setXAt(i, width * x);
         setYAt(i, height * (0.05f + 0.9f * y));
       }
