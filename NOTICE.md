@@ -17,6 +17,9 @@ The original source-code publication states these conditions, which this project
 - The source code does not grant any trademark rights.
 - Apps built from this source cannot be distributed through app stores that are incompatible with the GPLv3.
 
+The Ultracomb effect is modeled on the [Ultracomb](https://github.com/Wasaka0/ultracomb) plugin by Wasaka0 (GPL-3.0) and
+on the effect chain described by the artist Au5. It is a new implementation and shares no code with it.
+
 ## Third-party code
 
 The `third_party/` directory contains JUCE and other libraries under their own licenses.

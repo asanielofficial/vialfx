@@ -75,6 +75,7 @@ namespace {
     { "vibrato_", "Vibrato" },
     { "tremolo_", "Tremolo" },
     { "resonator_", "Resonator" },
+    { "ultracomb_", "Ultracomb" },
     { "morph_", "Morph" },
     { "", "" },
     { "macro_", "Macros" },

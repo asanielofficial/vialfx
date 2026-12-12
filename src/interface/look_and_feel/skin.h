@@ -59,6 +59,7 @@ class Skin {
       kVibrato,
       kTremolo,
       kResonator,
+      kUltracomb,
       kModulationDragDrop,
       kModulationMatrix,
       kPresetBrowser,

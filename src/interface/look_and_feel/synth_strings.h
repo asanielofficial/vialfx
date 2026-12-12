@@ -191,7 +191,8 @@ namespace strings {
     "freq_shifter",
     "vibrato",
     "tremolo",
-    "resonator"
+    "resonator",
+    "ultracomb"
   };
 
   const std::string kSyncedFrequencyNames[] = {
@@ -310,6 +311,7 @@ namespace strings {
     "VIBRATO",
     "TREMOLO",
     "RESONATOR",
+    "ULTRACOMB",
   };
 
   const std::string kDestinationMenuNames[vital::constants::kNumSourceDestinations + vital::constants::kNumEffects] = {
@@ -334,6 +336,7 @@ namespace strings {
     "Vibrato",
     "Tremolo",
     "Resonator",
+    "Ultracomb",
   };
 
   const std::string kRateUnitNames[] = {

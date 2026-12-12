@@ -46,7 +46,7 @@ namespace vital {
       void setSampleRate(int sample_rate) override;
       void hardReset() override;
 
-    private:
+    // The Hilbert pair is shared with the Ultracomb effect.
       struct Allpass2 {
         float a2 = 0.0f, x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
         float tick(float x) {
@@ -69,6 +69,7 @@ namespace vital {
         void reset();
       };
 
+    private:
       struct Allpass1 {
         float x1 = 0.0f, y1 = 0.0f;
         float tick(float x, float a) {

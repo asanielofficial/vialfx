@@ -48,6 +48,7 @@
 #include "pitch_shifter_section.h"
 #include "resonator_section.h"
 #include "resonator_settings_panel.h"
+#include "ultracomb_section.h"
 #include "tremolo_section.h"
 #include "utility_section.h"
 #include "vibrato_section.h"
@@ -80,14 +81,14 @@ namespace fx_ui {
   inline std::string typeTitle(int type) {
     static const char* kTitles[kNumTypes] = { "CHORUS", "COMPRESSOR", "DELAY", "DISTORTION", "EQ", "FILTER",
                                               "FLANGER", "PHASER", "REVERB", "MORPH", "PITCH SHIFTER", "UTILITY",
-                                              "FREQ SHIFTER", "VIBRATO", "TREMOLO", "RESONATOR" };
+                                              "FREQ SHIFTER", "VIBRATO", "TREMOLO", "RESONATOR", "ULTRACOMB" };
     return kTitles[type];
   }
 
   inline std::string typeMenuName(int type) {
     static const char* kNames[kNumTypes] = { "Chorus", "Compressor", "Delay", "Distortion", "EQ", "Filter",
                                              "Flanger", "Phaser", "Reverb", "Morph", "Pitch Shifter", "Utility",
-                                             "Freq Shifter", "Vibrato", "Tremolo", "Resonator" };
+                                             "Freq Shifter", "Vibrato", "Tremolo", "Resonator", "Ultracomb" };
     return kNames[type];
   }
 
@@ -174,6 +175,19 @@ namespace fx_ui {
     return stroked;
   }
 
+  // A comb: notches that slide (a row of teeth under a shifting wave).
+  inline Path ultracombIcon() {
+    Path path;
+    path.startNewSubPath(0.0f, 0.5f);
+    for (int i = 0; i <= 32; ++i) {
+      float x = i / 32.0f;
+      path.lineTo(x, 0.5f - 0.35f * std::fabs(std::sin(x * 4.5f * MathConstants<float>::pi)));
+    }
+    Path stroked;
+    PathStrokeType(0.1f).createStrokedPath(stroked, path);
+    return stroked;
+  }
+
   inline Path typeIcon(int type) {
     switch (type) {
       case vital::constants::kChorus: return Paths::chorus();
@@ -192,6 +206,7 @@ namespace fx_ui {
       case vital::constants::kVibrato: return vibratoIcon();
       case vital::constants::kTremolo: return tremoloIcon();
       case vital::constants::kResonator: return resonatorIcon();
+      case vital::constants::kUltracomb: return ultracombIcon();
       default: return Path();
     }
   }
@@ -318,6 +333,9 @@ class FxEffectSlot : public SynthSection, public Value::Listener {
           section_ = std::move(resonator);
           break;
         }
+        case vital::constants::kUltracomb:
+          section_ = std::make_unique<UltracombSection>(title, id);
+          break;
         default:
           section_ = std::make_unique<ReverbSection>(title, id, mono_modulations);
           break;

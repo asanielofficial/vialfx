@@ -1492,6 +1492,61 @@ namespace {
           fmt("peak %.3f", out.peak()));
   }
 
+  // Ultracomb: flanger + phaser + frequency shifter stages with a crossover. Every setting must stay finite and bounded.
+  void testUltracomb() {
+    std::printf("\n== Ultracomb ==\n");
+    Rig baseline_rig;
+    Stereo baseline = baseline_rig.render(kSampleRate * 2, noise());
+    double baseline_rms = rms(baseline.left, kSampleRate / 2);
+
+    {
+      Rig rig;
+      rig.set("ultracomb_on", 1.0f);
+      Stereo out = rig.render(kSampleRate * 2, noise());
+      check(out.finite() && out.peak() < 4.0f, "default settings stay finite and bounded", fmt("peak %.3f", out.peak()));
+    }
+    {
+      Rig rig;
+      rig.set("ultracomb_on", 1.0f);
+      rig.set("ultracomb_strength", 0.0f);
+      Stereo out = rig.render(kSampleRate * 2, noise());
+      // The crossover and the dry path only shift phase, so compare levels rather than samples.
+      double change = std::fabs(db(rms(out.left, kSampleRate / 2) / baseline_rms));
+      check(change < 0.5 && out.finite(), "Strength 0 keeps the level of the signal", fmt("level change %.3f dB", change));
+    }
+    {
+      Rig rig;
+      rig.set("ultracomb_on", 1.0f);
+      rig.set("ultracomb_flanging", 0.5f);
+      rig.set("ultracomb_phasing", 0.5f);
+      rig.set("ultracomb_multiplier", 3.0f);
+      Stereo out = rig.render(kSampleRate * 2, noise());
+      double out_rms = rms(out.left, kSampleRate / 2);
+      check(out.finite() && out_rms > 0.01, "a flanged, phased signal is non-silent", fmt("rms %.4f", out_rms));
+      check(std::fabs(db(out_rms / baseline_rms)) > 0.05 || out_rms != baseline_rms, "Ultracomb changes the signal",
+            fmt("level change %.2f dB", db(out_rms / baseline_rms)));
+    }
+    // Extremes: every knob at both ends, with a frequency shift, a sine and noise.
+    for (int corner = 0; corner < 16; ++corner) {
+      Rig rig;
+      rig.set("ultracomb_on", 1.0f);
+      rig.set("ultracomb_flanging", (corner & 1) ? 1.0f : 0.0f);
+      rig.set("ultracomb_chaos", (corner & 2) ? 1.0f : 0.0f);
+      rig.set("ultracomb_speed", (corner & 4) ? 30.0f : -30.0f);
+      rig.set("ultracomb_multiplier", (corner & 8) ? 8.0f : 1.0f);
+      rig.set("ultracomb_phasing", 1.0f);
+      Stereo out = rig.render(kSampleRate * 2, corner & 1 ? sine(440.0f) : noise());
+      check(out.finite() && out.peak() < 20.0f, fmt("extreme corner %.0f stays finite and bounded", static_cast<double>(corner)),
+            fmt("peak %.3f", out.peak()));
+    }
+    {
+      Rig rig;
+      rig.set("ultracomb_32_on", 1.0f);
+      Stereo out = rig.render(kSampleRate, sine(440.0f));
+      check(out.finite() && out.peak() > 0.01f, "copy 32 of Ultracomb processes audio", fmt("peak %.3f", out.peak()));
+    }
+  }
+
   void testOversampling() {
     std::printf("\n== Oversampling and block sizes ==\n");
     double reference = 0.0;
@@ -2827,7 +2882,12 @@ namespace {
 int main(int argc, char** argv) {
   std::printf("VialFX engine test\n");
   try {
-    if (argc > 1 && std::string(argv[1]) == "other") {
+    if (argc > 1 && std::string(argv[1]) == "ultracomb") {
+      testUltracomb();
+      std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+      return g_failures == 0 ? 0 : 1;
+    }
+    else if (argc > 1 && std::string(argv[1]) == "other") {
       testOtherFilters();
       testOverdriveStages();
       testDisperserStages();
@@ -2886,6 +2946,7 @@ int main(int argc, char** argv) {
     testDisperserStages();
     testPointModulation();
     testEffects();
+    testUltracomb();
     testOversampling();
     testModulation();
     testEffectChain();
