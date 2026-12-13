@@ -59,7 +59,7 @@ class Skin {
       kVibrato,
       kTremolo,
       kResonator,
-      kUltracomb,
+#include "../../generated/vial_effects/effect_skin_enum.inc"
       kModulationDragDrop,
       kModulationMatrix,
       kPresetBrowser,

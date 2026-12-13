@@ -54,7 +54,7 @@ namespace {
     "Vibrato",
     "Tremolo",
     "Resonator",
-    "Ultracomb",
+#include "../../generated/vial_effects/effect_skin_names.inc"
     "Modulation Drag Drop",
     "Modulation Matrix",
     "Preset Browser",
@@ -706,7 +706,7 @@ namespace {
       { "Vibrato", Skin::kVibrato },
       { "Tremolo", Skin::kTremolo },
       { "Resonator", Skin::kResonator },
-      { "Ultracomb", Skin::kUltracomb },
+#include "../../generated/vial_effects/effect_skin_map.inc"
     };
     return modules;
   }

@@ -18,6 +18,9 @@ class UltracombSection : public SynthSection {
     void resized() override;
     void setActive(bool active) override;
 
+    // The icon of the effect in the effects list, in a 1x1 box.
+    static Path icon();
+
   private:
     std::unique_ptr<SynthButton> on_;
     std::unique_ptr<SynthSlider> flanging_, chaos_, phasing_, speed_, multiplier_, strength_, low_cut_, high_cut_;

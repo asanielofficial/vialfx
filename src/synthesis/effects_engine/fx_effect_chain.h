@@ -32,7 +32,7 @@
 #include "phaser_module.h"
 #include "pitch_shifter_module.h"
 #include "resonator_module.h"
-#include "ultracomb_module.h"
+#include "../../generated/vial_effects/effect_module_includes.inc"
 #include "reverb_module.h"
 #include "tremolo_module.h"
 #include "utility_module.h"
@@ -471,8 +471,7 @@ namespace vital {
             return new TremoloModule(beats_per_second_);
           case constants::kResonator:
             return new ResonatorModule(resonator_midi_);
-          case constants::kUltracomb:
-            return new UltracombModule();
+#include "../../generated/vial_effects/effect_module_cases.inc"
           default:
             return nullptr;
         }

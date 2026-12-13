@@ -72,7 +72,7 @@
 #include "vibrato_module.cpp"
 #include "tremolo_module.cpp"
 #include "resonator_module.cpp"
-#include "ultracomb_module.cpp"
+#include "../generated/vial_effects/effect_unity_synthesis.inc"
 #include "delay_module.cpp"
 #include "comb_module.cpp"
 #include "compressor_module.cpp"
@@ -92,7 +92,6 @@
 #include "vibrato.cpp"
 #include "tremolo.cpp"
 #include "resonator.cpp"
-#include "ultracomb.cpp"
 #include "sound_engine.cpp"
 #if VITAL_FX
 #include "effects_modulation_handler.cpp"

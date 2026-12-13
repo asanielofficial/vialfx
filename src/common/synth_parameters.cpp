@@ -705,24 +705,7 @@ namespace vital {
       ValueDetails::kIndexed, false, "", "Resonator Tuning", strings::kResonatorTuningNames },
     { "resonator_mpe", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Resonator MPE", strings::kResonatorMpeNames },
-    { "ultracomb_on", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
-      ValueDetails::kIndexed, false, "", "Ultracomb Switch", strings::kOffOnNames },
-    { "ultracomb_strength", 0x000000, 0.0, 1.0, 1.0, 0.0, 100.0,
-      ValueDetails::kLinear, false, "%", "Ultracomb Strength", nullptr },
-    { "ultracomb_phasing", 0x000000, 0.0, 1.0, 0.0, 0.0, 100.0,
-      ValueDetails::kLinear, false, "%", "Ultracomb Phasing", nullptr },
-    { "ultracomb_flanging", 0x000000, 0.0, 1.0, 0.0, 0.0, 2500.0,
-      ValueDetails::kQuartic, false, " ms", "Ultracomb Flanging", nullptr },
-    { "ultracomb_chaos", 0x000000, 0.0, 1.0, 0.0, 0.0, 2500.0,
-      ValueDetails::kQuartic, false, " ms", "Ultracomb Chaos", nullptr },
-    { "ultracomb_speed", 0x000000, -30.0, 30.0, 0.0, 0.0, 1.0,
-      ValueDetails::kLinear, false, " Hz", "Ultracomb Speed", nullptr },
-    { "ultracomb_multiplier", 0x000000, 1.0, 8.0, 1.0, 0.0, 1.0,
-      ValueDetails::kLinear, false, " x", "Ultracomb Multiplier", nullptr },
-    { "ultracomb_low_cut", 0x000000, 4.906891, 14.425215, 4.906891, 0.0, 1.0,
-      ValueDetails::kExponential, false, " Hz", "Ultracomb Low Cut", nullptr },
-    { "ultracomb_high_cut", 0x000000, 4.906891, 14.425215, 14.425215, 0.0, 1.0,
-      ValueDetails::kExponential, false, " Hz", "Ultracomb High Cut", nullptr },
+#include "../generated/vial_effects/effect_params.inc"
     { "utility_on", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Utility Switch", strings::kOffOnNames },
     { "utility_gain", 0x000000, -30.0, 30.0, 0.0, 0.0, 1.0,
@@ -1181,11 +1164,15 @@ namespace vital {
     {
       static const char* kEffectIds[] = { "chorus", "compressor", "delay", "distortion", "eq", "filter_fx",
                                           "flanger", "phaser", "reverb", "morph", "pitch_shifter",
-                                          "utility", "freq_shifter", "vibrato", "tremolo", "resonator", "ultracomb" };
+                                          "utility", "freq_shifter", "vibrato", "tremolo", "resonator",
+#include "../generated/vial_effects/effect_ids.inc"
+                                          };
       static const char* kEffectTitles[] = { "Chorus", "Compressor", "Delay", "Distortion", "EQ", "Filter fx",
                                              "Flanger", "Phaser", "Reverb", "Morph", "Pitch Shifter",
-                                             "Utility", "Freq Shifter", "Vibrato", "Tremolo", "Resonator", "Ultracomb" };
-      for (int e = 0; e < 17; ++e) {
+                                             "Utility", "Freq Shifter", "Vibrato", "Tremolo", "Resonator",
+#include "../generated/vial_effects/effect_names.inc"
+                                             };
+      for (int e = 0; e < static_cast<int>(sizeof(kEffectIds) / sizeof(kEffectIds[0])); ++e) {
         std::string id = kEffectIds[e];
         std::string title = kEffectTitles[e];
         std::string start = id + "_";

@@ -202,3 +202,16 @@ void UltracombSection::resized() {
 void UltracombSection::setActive(bool active) {
   SynthSection::setActive(active);
 }
+
+Path UltracombSection::icon() {
+  // A comb: notches that slide (a row of teeth under a shifting wave).
+  Path path;
+  path.startNewSubPath(0.0f, 0.5f);
+  for (int i = 0; i <= 32; ++i) {
+    float x = i / 32.0f;
+    path.lineTo(x, 0.5f - 0.35f * std::fabs(std::sin(x * 4.5f * MathConstants<float>::pi)));
+  }
+  Path stroked;
+  PathStrokeType(0.1f).createStrokedPath(stroked, path);
+  return stroked;
+}

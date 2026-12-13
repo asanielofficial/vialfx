@@ -75,7 +75,7 @@ namespace {
     { "vibrato_", "Vibrato" },
     { "tremolo_", "Tremolo" },
     { "resonator_", "Resonator" },
-    { "ultracomb_", "Ultracomb" },
+#include "../../generated/vial_effects/effect_mod_prefixes.inc"
     { "morph_", "Morph" },
     { "", "" },
     { "macro_", "Macros" },

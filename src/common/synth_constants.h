@@ -61,8 +61,10 @@ namespace vital {
   constexpr int kMaxParallelSplits = 8;
   constexpr int kMaxParallelBranches = 16;
   constexpr int kMaxFxNesting = 8;
-  // Entries of the effect chain: one per effect (17 types x kMaxEffectInstances) plus the begin/end/branch markers.
-  constexpr int kMaxFxChainEntries = 17 * kMaxEffectInstances + 2 * kMaxFxBins +
+  // Room for this many effect types (the enum Effect must stay below it): effect ids and chain arrays are sized for it.
+  constexpr int kMaxEffectTypes = 24;
+  // Entries of the effect chain: one per effect (kMaxEffectTypes x kMaxEffectInstances) plus the begin/end/branch markers.
+  constexpr int kMaxFxChainEntries = kMaxEffectTypes * kMaxEffectInstances + 2 * kMaxFxBins +
                                      kMaxParallelSplits * (2 + kMaxParallelBranches);
 
   constexpr int kOscilloscopeMemorySampleRate = 22000;
@@ -148,7 +150,7 @@ namespace vital {
       kVibrato,
       kTremolo,
       kResonator,
-      kUltracomb,
+#include "../generated/vial_effects/effect_enum.inc"
       kNumEffects
     };
 
