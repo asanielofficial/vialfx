@@ -48,7 +48,7 @@ def param_entry(m, p):
         p.get("units", ""), p["display"], lookup))
 
 
-def build(effects, prefix):
+def build(effects, prefix, bundle=False):
     out = {}
     each = lambda fn: "".join(fn(m) for m in effects)
     out["effect_enum.inc"] = each(lambda m: "      %s,\n" % m["enum"])
@@ -67,9 +67,39 @@ def build(effects, prefix):
     out["effect_icon_cases.inc"] = each(lambda m: "      case vital::constants::%s: return %s::icon();\n" % (m["enum"], m["section"]["class"]))
     out["effect_unity_synthesis.inc"] = each(lambda m: "".join('#include "%s/effects/%s/%s"\n' % (prefix, m["_dir"], f) for f in m["sources"]["synthesis"]))
     out["effect_unity_interface.inc"] = each(lambda m: "".join('#include "%s/effects/%s/%s"\n' % (prefix, m["_dir"], f) for f in m["sources"]["interface"]))
+    if bundle:
+        b = lambda m: m.get("bundle", {})
+        pname = lambda m: b(m).get("plugin", m["name"].replace(" ", ""))
+        out["bundle_kinds.inc"] = each(lambda m: "%s,\n" % m["enum"])
+        out["bundle_info.inc"] = each(lambda m: '    { EffectKind::%s, "%s", "%s", "%s_", "%s_on", "%s", %s },\n' % (
+            m["enum"], m["name"], m["title"], m["id"], m["id"], m["name"], "true" if b(m).get("keytrack") else "false"))
+        out["bundle_section_includes.inc"] = each(lambda m: '#include "%s/effects/%s/%s"\n' % (prefix, m["_dir"], m["section"]["header"]))
+        out["bundle_section_cases.inc"] = each(lambda m: '    case EffectKind::%s: return std::make_unique<%s>("%s", "%s");\n' % (
+            m["enum"], m["section"]["class"], m["title"], m["id"]))
+        out["bundle_folders.inc"] = each(lambda m: '"%s", ' % m["name"])
+        out["bundle_on.inc"] = each(lambda m: '"%s_on", ' % m["id"])
+        codes = [b(m)["code"] for m in effects if "code" in b(m)]
+        if len(set(codes)) != len(codes) or len(codes) != len(effects):
+            sys.exit("error: every effect needs a unique bundle.code (4 characters) for --bundle")
+        lines = []
+        for m in effects:
+            x = "vitalfx_add_plugin(NAME %s EFFECT %d CODE %s" % (pname(m), m["slot"], b(m)["code"])
+            if b(m).get("product"):
+                x += ' PRODUCT "%s"' % b(m)["product"]
+            if b(m).get("midi"):
+                x += " WANTS_MIDI TRUE"
+            if b(m).get("midi_cc"):
+                x += " MIDI_CC TRUE"
+            lines.append(x + ")\n")
+        out["bundle_plugins.cmake"] = "".join(lines)
+        out["bundle_lv2_classes.cmake"] = "set(VIAL_SHARED_LV2_CLASSES %s)\n" % " ".join(
+            "%s:%s" % (pname(m), b(m).get("lv2_class", "UtilityPlugin")) for m in effects)
+        out["bundle_plugin_names.txt"] = " ".join(pname(m) for m in effects) + "\n"
     out["effect_count.h"] = "#pragma once\nnamespace vial_effects { constexpr int kFirstSlot = %d; constexpr int kCount = %d; }\n" % (
         effects[0]["slot"] if effects else 0, len(effects))
-    return {k: HEADER + v for k, v in out.items()}
+    def head(k):
+        return "# " + HEADER[3:] if k.endswith(".cmake") else "" if k.endswith(".txt") else HEADER
+    return {k: head(k) + v for k, v in out.items()}
 
 
 def skin_text(effects, skin_path):
@@ -106,10 +136,11 @@ def main():
     ap.add_argument("--prefix", required=True, help="path from the files in --out to the vial-effects checkout")
     ap.add_argument("--skin")
     ap.add_argument("--binary-data", nargs=2, metavar=("CPP", "H"))
+    ap.add_argument("--bundle", action="store_true", help="also write the files of a one-plugin-per-effect host")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     effects = load(a.effects_dir)
-    files = build(effects, a.prefix.rstrip("/"))
+    files = build(effects, a.prefix.rstrip("/"), a.bundle)
     extra = {}
     if a.skin:
         extra[a.skin] = skin_text(effects, a.skin)

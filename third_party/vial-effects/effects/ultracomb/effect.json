@@ -138,5 +138,10 @@
     "Widget Secondary 2": "669bb0ff",
     "Widget Secondary Disabled": "ff4c4c4c"
   },
-  "credits": "Modeled on the Ultracomb plugin by Wasaka0 (GPL-3.0) and the effect chain described by the artist Au5; a new implementation."
+  "credits": "Modeled on the Ultracomb plugin by Wasaka0 (GPL-3.0) and the effect chain described by the artist Au5; a new implementation.",
+  "bundle": {
+    "plugin": "Ultracomb",
+    "code": "VfUc",
+    "lv2_class": "FlangerPlugin"
+  }
 }

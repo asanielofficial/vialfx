@@ -46,6 +46,8 @@ jobs:
             name="${dir#art/VialFX-}"
             (cd "$dir" && zip -qr "../../out/VialFX-$VERSION-$name.zip" .)
           done
+          # effects.json lists the plugins in this release (read by VialLauncher).
+          python3 .github/scripts/effects_manifest.py out/effects.json art/VialFX-*
           ls -l out
           gh release create "v$VERSION" out/* --repo "$REPO" --target "${{ github.sha }}" \
             --title "VialFX $VERSION" --notes-file "$notes" --latest
