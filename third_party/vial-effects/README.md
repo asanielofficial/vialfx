@@ -123,3 +123,11 @@ Run the generator with `--bundle` and give each effect a `bundle` block in `effe
 (`plugin`, `code` = unique 4-character plugin code, `lv2_class`, optional `product`, `midi`, `midi_cc`, `keytrack`).
 It then also writes `bundle_*.inc`, `bundle_plugins.cmake` (one `vitalfx_add_plugin` line per effect) and
 `bundle_plugin_names.txt`, so a new effect becomes its own installable plugin without touching the host's CMake.
+
+## Loadable packs (format 1)
+
+`sdk/vial_effect.h` is the C interface of a loadable effect pack (see VialLauncher `docs/EFFECT_PACKS.md`);
+`sdk/example_gain/` is the smallest pack. `packs/ultracomb/` builds Ultracomb as a pack from the same DSP source
+(`make VITAL_SRC=<host>/src`), `tools/make_pack.py` zips it as `<id>-<version>-<os>.zip` with `pack.json`.
+In a pack, `setParam` receives the raw control value (the `min`..`max` of `params`) and the library applies its own
+scaling; the host owns the power switch (`on` is not part of a pack's `params`).

@@ -18,7 +18,7 @@ CXXFLAGS    := -std=c++17 -MMD -MP $(OPT) -ffast-math -msse2 -fPIC -pthread -w \
                $(shell pkg-config --cflags freetype2 2>/dev/null)
 
 INCLUDES    := -I$(JUCE_HEADER_DIR) -I../JuceLibraryCode -I$(ROOT)/third_party/JUCE/modules -I$(ROOT)/third_party \
-               -I$(ROOT)/src/common -I$(ROOT)/src/common/wavetable -I$(ROOT)/src/interface/look_and_feel \
+               -I$(ROOT)/third_party/vial-effects/sdk -I$(ROOT)/src/common -I$(ROOT)/src/common/wavetable -I$(ROOT)/src/interface/look_and_feel \
                -I$(ROOT)/src/synthesis/effects_engine -I$(ROOT)/src/synthesis/effects \
                -I$(ROOT)/src/synthesis/filters -I$(ROOT)/src/synthesis/framework \
                -I$(ROOT)/src/synthesis/lookups -I$(ROOT)/src/synthesis/modulators \

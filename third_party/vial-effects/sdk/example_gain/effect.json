@@ -1,0 +1,13 @@
+{
+  "id": "gain",
+  "name": "Gain",
+  "title": "GAIN",
+  "description": "The smallest example pack: a gain in dB.",
+  "version": "1.0.0",
+  "format": 1,
+  "hosts": { "vialfx": "1.7", "vialsynth": "1.4" },
+  "library": { "windows": "gain.dll", "macos": "gain.dylib", "linux": "gain.so" },
+  "params": [
+    { "id": "gain", "min": -30.0, "max": 30.0, "default": 0.0, "scale": "kLinear", "units": " dB", "display": "Gain", "display_multiply": 1.0, "post_offset": 0.0 }
+  ]
+}

@@ -19,6 +19,9 @@
 #include "fx_effect_chain.h"
 #include "other_filter.h"
 #include "distortion.h"
+#include "vial_effect.h"
+
+#include <dlfcn.h>
 
 #include <algorithm>
 #include <chrono>
@@ -1493,6 +1496,102 @@ namespace {
   }
 
   // Ultracomb: flanger + phaser + frequency shifter stages with a crossover. Every setting must stay finite and bounded.
+  // ---------------------------------------------------------------------------------------------------------
+  // The Ultracomb effect pack (a loadable library) must sound exactly like the built-in effect.
+
+  struct PackSetting { const char* name; float strength, phasing, flanging, chaos, speed, multiplier, low, high; };
+
+  void testUltracombPack(const char* path) {
+    std::printf("\n== Ultracomb pack vs built-in (%s) ==\n", path);
+    void* lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    check(lib != nullptr, "pack library loads", lib ? "" : dlerror());
+    if (!lib)
+      return;
+    auto entry = reinterpret_cast<const VialEffectApi* (*)(uint32_t)>(dlsym(lib, "vial_effect_entry"));
+    check(entry != nullptr, "pack exports vial_effect_entry");
+    if (!entry)
+      return;
+    const VialEffectApi* api = entry(VIAL_EFFECT_API_VERSION);
+    check(api != nullptr && api->api_version == VIAL_EFFECT_API_VERSION, "pack accepts API version 1");
+    check(entry(0) == nullptr, "pack refuses a host API older than it needs");
+    if (!api)
+      return;
+
+    const float lo = 4.906891f, hi = 14.425215f;
+
+    const PackSetting settings[] = {
+      { "defaults",          1.0f, 0.0f, 0.0f, 0.0f,   0.0f, 1.0f, lo, hi },
+      { "flange + phase",    1.0f, 0.5f, 0.5f, 0.0f,   0.0f, 3.0f, lo, hi },
+      { "shift + chaos",     0.7f, 0.2f, 0.3f, 0.4f,  12.5f, 4.5f, lo, hi },
+      { "extreme, down",     1.0f, 1.0f, 1.0f, 1.0f, -30.0f, 8.0f, 7.0f, 13.0f },
+      { "narrow band",       0.5f, 0.9f, 0.1f, 0.0f,   3.0f, 2.0f, 9.0f, 11.0f },
+    };
+    for (const PackSetting& st : settings) {
+      Rig rig;
+      rig.set("ultracomb_on", 1.0f);
+      rig.set("ultracomb_strength", st.strength);
+      rig.set("ultracomb_phasing", st.phasing);
+      rig.set("ultracomb_flanging", st.flanging);
+      rig.set("ultracomb_chaos", st.chaos);
+      rig.set("ultracomb_speed", st.speed);
+      rig.set("ultracomb_multiplier", st.multiplier);
+      rig.set("ultracomb_low_cut", st.low);
+      rig.set("ultracomb_high_cut", st.high);
+
+      VialEffectInstance inst = api->create(kSampleRate, 64, 2, nullptr);
+      check(inst != nullptr, std::string("pack creates an instance: ") + st.name);
+      if (!inst)
+        continue;
+      const float values[] = { st.strength, st.phasing, st.flanging, st.chaos, st.speed, st.multiplier, st.low, st.high };
+      for (int i = 0; i < 8; ++i)
+        api->set_param(inst, i, values[i]);
+
+      // One second of silence lets the engine's control smoothing settle, then two seconds of noise.
+      const int settle = kSampleRate, total = kSampleRate * 2;
+      Generator silence = [](int, float& l, float& r) { l = r = 0.0f; };
+      rig.render(settle, silence);
+      Stereo expected = rig.render(total, noise());
+
+      std::vector<float> in_l(64), in_r(64), out_l(64), out_r(64);
+      Stereo got;
+      Generator quiet = silence, tone = noise();
+      for (int pos = 0; pos < settle; pos += 64) {
+        const float* in[2] = { in_l.data(), in_r.data() };
+        float* out[2] = { out_l.data(), out_r.data() };
+        std::fill(in_l.begin(), in_l.end(), 0.0f);
+        std::fill(in_r.begin(), in_r.end(), 0.0f);
+        api->process(inst, in, out, std::min(64, settle - pos));
+      }
+      for (int pos = 0; pos < total; pos += 64) {
+        const int n = std::min(64, total - pos);
+        for (int i = 0; i < n; ++i)
+          tone(pos + i, in_l[i], in_r[i]);
+        const float* in[2] = { in_l.data(), in_r.data() };
+        float* out[2] = { out_l.data(), out_r.data() };
+        api->process(inst, in, out, n);
+        for (int i = 0; i < n; ++i) {
+          got.left.push_back(out_l[i]);
+          got.right.push_back(out_r[i]);
+        }
+      }
+      api->destroy(inst);
+
+      double worst = 0.0;
+      for (size_t i = 0; i < expected.left.size(); ++i) {
+        const double d = std::max(std::fabs(static_cast<double>(expected.left[i]) - got.left[i]),
+                                  std::fabs(static_cast<double>(expected.right[i]) - got.right[i]));
+        worst = std::max(worst, d);
+      }
+      check(got.finite() && got.peak() > 0.01, std::string("pack output is audible: ") + st.name, fmt("peak %.3f", got.peak()));
+      // The same DSP, but built as a separate library with other inlining: the float rounding differs a little, and
+      // the all-pass chains amplify it (the engine passthrough itself is exact to 1e-8). Anything above -70 dB would
+      // be a real difference in the parameters or the processing.
+      check(worst < 3e-4, std::string("pack output matches the built-in effect: ") + st.name,
+            fmt("largest difference %.3g (%.1f dB re full scale)", worst, db(worst)));
+    }
+    dlclose(lib);
+  }
+
   void testUltracomb() {
     std::printf("\n== Ultracomb ==\n");
     Rig baseline_rig;
@@ -2882,7 +2981,12 @@ namespace {
 int main(int argc, char** argv) {
   std::printf("VialFX engine test\n");
   try {
-    if (argc > 1 && std::string(argv[1]) == "ultracomb") {
+    if (argc > 2 && std::string(argv[1]) == "ultracomb-pack") {
+      testUltracombPack(argv[2]);
+      std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+      return g_failures == 0 ? 0 : 1;
+    }
+    else if (argc > 1 && std::string(argv[1]) == "ultracomb") {
       testUltracomb();
       std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
       return g_failures == 0 ? 0 : 1;
