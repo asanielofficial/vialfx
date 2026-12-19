@@ -9,9 +9,12 @@
  * any time before process; the host sends every parameter that changed since the last block). Neither may allocate,
  * lock or block. A pack must not call back into the host except through VialEffectHost.log.
  *
- * Parameters: `index` is the position of the parameter in effect.json "params" (host-owned "on" is not listed there
- * and is never passed). `value` is the raw control value in the range min..max of that parameter, before any
- * display scaling: the pack applies its own scaling (the "scale" field is only for the host's knob taper and display).
+ * Parameters: `index` is the position of the parameter in effect.json "params" (the host-owned "on" switch is not listed
+ * there and is never passed). `value` is the value AFTER the host's scaling of the control, exactly what a built-in
+ * effect's processor would receive: the control runs from min to max of the parameter, modulation is added, then the
+ * "scale" is applied: kLinear v; kQuadratic v^2; kCubic v^3;
+ * kQuartic v^4; kSquareRoot sqrt(v); kExponential 2^v; kIndexed the integer index. (Negative v for the power scales is
+ * clamped to 0 first.) The "units"/"display_multiply" fields are display only. A pack therefore never scales itself.
  */
 #ifndef VIAL_EFFECT_H
 #define VIAL_EFFECT_H

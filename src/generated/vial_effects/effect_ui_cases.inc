@@ -2,3 +2,24 @@
         case vital::constants::kUltracomb:
           section_ = std::make_unique<UltracombSection>(title, id);
           break;
+        case vital::constants::kPack1:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack2:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack3:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack4:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack5:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack6:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;
+        case vital::constants::kPack7:
+          section_ = std::make_unique<PackSection>(title, id);
+          break;

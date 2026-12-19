@@ -180,7 +180,24 @@ static const unsigned char temp_binary_data_3[] =
 "\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"66ff9f5a\",\"Widget Secondary 2\":\"66ffb98a\",\"Widget Secondary"
 " Disabled\":\"ff4c4c4c\"},\"Ultracomb\":{\"Power Button On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widg"
 "et Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8c"
-"f0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"}},\"synth_version\":65542}";
+"f0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"},\"Pack1\":{\"Power Button On\":\"ff6d8cf0\",\"Rotar"
+"y Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widget Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary "
+"Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8cf0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c"
+"4c\"},\"Pack2\":{\"Power Button On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widget Primary 1\":\"ff6d8cf"
+"0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8cf0\",\"Widget Secondary "
+"2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"},\"Pack3\":{\"Power Button On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Wid"
+"get Fill Center\":-1.0,\"Widget Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\""
+"Widget Secondary 1\":\"666d8cf0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"},\"Pack4\":{\"Power B"
+"utton On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widget Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":"
+"\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8cf0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget "
+"Secondary Disabled\":\"ff4c4c4c\"},\"Pack5\":{\"Power Button On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,"
+"\"Widget Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"6"
+"66d8cf0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"},\"Pack6\":{\"Power Button On\":\"ff6d8cf0\",\""
+"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widget Primary 1\":\"ff6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Pri"
+"mary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8cf0\",\"Widget Secondary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"f"
+"f4c4c4c\"},\"Pack7\":{\"Power Button On\":\"ff6d8cf0\",\"Rotary Arc\":\"ff6d8cf0\",\"Widget Fill Center\":-1.0,\"Widget Primary 1\":\"ff"
+"6d8cf0\",\"Widget Primary 2\":\"ff9bb0ff\",\"Widget Primary Disabled\":\"ff666666\",\"Widget Secondary 1\":\"666d8cf0\",\"Widget Secon"
+"dary 2\":\"669bb0ff\",\"Widget Secondary Disabled\":\"ff4c4c4c\"}},\"synth_version\":65542}";
 
 const char* default_vitalskin = (const char*) temp_binary_data_3;
 
@@ -9188,7 +9205,7 @@ const char* getNamedResource (const char* resourceNameUTF8, int& numBytes)
         case 0x34f65c2f:  numBytes = 87; return _5_Limit_scl;
         case 0x5ebfc1b1:  numBytes = 85; return _7_Limit_scl;
         case 0xd4ac7689:  numBytes = 108; return Pythagorean_scl;
-        case 0xd9fa030b:  numBytes = 13419; return default_vitalskin;
+        case 0xd9fa030b:  numBytes = 15442; return default_vitalskin;
         case 0x11764cb9:  numBytes = 119380; return DroidSansMono_ttf;
         case 0xbd046e4d:  numBytes = 77192; return LatoLight_ttf;
         case 0xdc5a21d3:  numBytes = 75136; return LatoRegular_ttf;

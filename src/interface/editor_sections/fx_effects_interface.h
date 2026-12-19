@@ -65,6 +65,7 @@
 #include "synth_constants.h"
 #include "synth_gui_interface.h"
 #include "synth_section.h"
+#include "../../../third_party/vial-effects/loader/pack_registry.h"
 #include "text_look_and_feel.h"
 
 #include <algorithm>
@@ -78,7 +79,21 @@ namespace fx_ui {
   constexpr int kMaxInstances = vital::kMaxEffectInstances;
   constexpr int kPoolSize = kNumTypes * kMaxInstances;
 
+  // The generic pack effects take the name of the pack that sits in them; empty ones cannot be added.
+  inline const vial_packs::Pack* packOfType(int type) {
+    return type >= vital::constants::kPack1 ? vial_packs::Registry::get().slot(type - vital::constants::kPack1) : nullptr;
+  }
+
+  inline bool typeAvailable(int type) {
+    return type < vital::constants::kPack1 || packOfType(type) != nullptr;
+  }
+
   inline std::string typeTitle(int type) {
+    if (const vial_packs::Pack* pack = packOfType(type)) {
+      std::string title = pack->title;
+      std::transform(title.begin(), title.end(), title.begin(), [](unsigned char c) { return std::toupper(c); });
+      return title;
+    }
     static const char* kTitles[kNumTypes] = { "CHORUS", "COMPRESSOR", "DELAY", "DISTORTION", "EQ", "FILTER",
                                               "FLANGER", "PHASER", "REVERB", "MORPH", "PITCH SHIFTER", "UTILITY",
                                               "FREQ SHIFTER", "VIBRATO", "TREMOLO", "RESONATOR",
@@ -88,6 +103,8 @@ namespace fx_ui {
   }
 
   inline std::string typeMenuName(int type) {
+    if (const vial_packs::Pack* pack = packOfType(type))
+      return pack->name;
     static const char* kNames[kNumTypes] = { "Chorus", "Compressor", "Delay", "Distortion", "EQ", "Filter",
                                              "Flanger", "Phaser", "Reverb", "Morph", "Pitch Shifter", "Utility",
                                              "Freq Shifter", "Vibrato", "Tremolo", "Resonator",
@@ -1078,8 +1095,10 @@ class FxEffectList : public SynthSection, public ScrollBar::Listener {
         return;
       }
       PopupItems options;
-      for (int type = 0; type < fx_ui::kNumTypes; ++type)
-        options.addItem(type + 1, fx_ui::typeMenuName(type));
+      for (int type = 0; type < fx_ui::kNumTypes; ++type) {
+        if (fx_ui::typeAvailable(type))
+          options.addItem(type + 1, fx_ui::typeMenuName(type));
+      }
       options.addItem(-1, "");
       options.addItem(fx_ui::kNumTypes + 1, "Parallel Split");
       showPopupSelector(this, Point<int>(add_button_->getX(), add_button_->getBottom()), options,

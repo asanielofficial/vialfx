@@ -28,11 +28,20 @@
 #include "synth_gui_interface.h"
 #include "synth_parameters.h"
 #include "utils.h"
+#if VITAL_FX
+#include "../../third_party/vial-effects/loader/pack_registry.h"
+#endif
 
 SynthBase::SynthBase() : expired_(false) {
   expired_ = LoadSave::isExpired();
   self_reference_ = std::make_shared<SynthBase*>();
   *self_reference_ = this;
+
+#if VITAL_FX
+  // Effect packs: open the libraries of the packs found at start-up before the engine creates its effects (not on the
+  // audio thread; a worker thread with late binding comes with the "Rescan effects" command).
+  vial_packs::Registry::get().loadLibraries();
+#endif
 
   engine_ = std::make_unique<vital::SoundEngine>();
   engine_->setTuning(&tuning_);

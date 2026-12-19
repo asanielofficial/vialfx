@@ -20,6 +20,7 @@
 #include "other_filter.h"
 #include "distortion.h"
 #include "vial_effect.h"
+#include "../../third_party/vial-effects/loader/pack_registry.h"
 
 #include <dlfcn.h>
 
@@ -1542,7 +1543,11 @@ namespace {
       check(inst != nullptr, std::string("pack creates an instance: ") + st.name);
       if (!inst)
         continue;
-      const float values[] = { st.strength, st.phasing, st.flanging, st.chaos, st.speed, st.multiplier, st.low, st.high };
+      // The host scales the controls before they reach a pack (quartic delay times, 2^x cut frequencies).
+      auto quartic = [](float v) { v *= v; return v * v; };
+      auto expo = [](float v) { return vital::futils::pow(2.0f, v); };
+      const float values[] = { st.strength, st.phasing, quartic(st.flanging), quartic(st.chaos), st.speed, st.multiplier,
+                               expo(st.low), expo(st.high) };
       for (int i = 0; i < 8; ++i)
         api->set_param(inst, i, values[i]);
 
@@ -1590,6 +1595,98 @@ namespace {
             fmt("largest difference %.3g (%.1f dB re full scale)", worst, db(worst)));
     }
     dlclose(lib);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // A pack running in one of the generic pack effects must sound like the same effect built in.
+
+  void testPackSlot() {
+    std::printf("\n== Effect pack in a pack slot vs the built-in effect ==\n");
+    vial_packs::Registry& packs = vial_packs::Registry::get();
+    for (const std::string& m : packs.messages())
+      std::printf("  note: %s\n", m.c_str());
+    const int slot = packs.slotOf("ultracomb");
+    check(slot == 0, "the scan finds the ultracomb pack in slot 0", fmt("slot %.0f", static_cast<double>(slot)));
+    if (slot < 0)
+      return;
+    packs.loadLibraries();
+    check(packs.slot(slot)->api.load() != nullptr, "the pack's library loads", packs.slot(slot)->load_error);
+    if (!packs.slot(slot)->api.load())
+      return;
+
+    struct Setting { const char* name; float strength, phasing, flanging, chaos, speed, multiplier, low, high; };
+    const float lo = 4.906891f, hi = 14.425215f;
+    const Setting settings[] = {
+      { "defaults",       1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 1.0f, lo, hi },
+      { "shift + chaos",  0.7f, 0.2f, 0.3f, 0.4f, 12.5f, 4.5f, lo, hi },
+      { "extreme, down",  1.0f, 1.0f, 1.0f, 1.0f, -30.0f, 8.0f, 7.0f, 13.0f },
+    };
+    const char* names[] = { "strength", "phasing", "flanging", "chaos", "speed", "multiplier", "low_cut", "high_cut" };
+    for (const Setting& st : settings) {
+      const float values[] = { st.strength, st.phasing, st.flanging, st.chaos, st.speed, st.multiplier, st.low, st.high };
+      Rig builtin, pack;
+      builtin.set("ultracomb_on", 1.0f);
+      pack.set("packfx0_on", 1.0f);
+      for (int i = 0; i < 8; ++i) {
+        builtin.set(std::string("ultracomb_") + names[i], values[i]);
+        pack.set("packfx0_p" + std::to_string(i), values[i]);
+      }
+      Generator silence = [](int, float& l, float& r) { l = r = 0.0f; };
+      builtin.render(kSampleRate, silence);
+      pack.render(kSampleRate, silence);
+      Stereo a = builtin.render(kSampleRate * 2, noise());
+      Stereo b = pack.render(kSampleRate * 2, noise());
+      double worst = 0.0;
+      for (size_t i = 0; i < a.left.size(); ++i)
+        worst = std::max(worst, std::max(std::fabs(static_cast<double>(a.left[i]) - b.left[i]),
+                                         std::fabs(static_cast<double>(a.right[i]) - b.right[i])));
+      check(b.finite() && b.peak() > 0.01, std::string("pack slot output is audible: ") + st.name, fmt("peak %.3f, built-in peak %.3f", b.peak(), a.peak()));
+      check(worst < 1e-6, std::string("pack slot matches the built-in effect: ") + st.name,
+            fmt("largest difference %.3g (%.1f dB re full scale)", worst, db(worst)));
+    }
+
+    // An empty slot passes the audio through.
+    Rig empty;
+    empty.set("packfx3_on", 1.0f);
+    Generator silence = [](int, float& l, float& r) { l = r = 0.0f; };
+    empty.render(kSampleRate, silence);
+    Stereo through = empty.render(kSampleRate, noise());
+    Rig none;
+    none.render(kSampleRate, silence);
+    Stereo base = none.render(kSampleRate, noise());
+    double worst = 0.0;
+    for (size_t i = 0; i < base.left.size(); ++i)
+      worst = std::max(worst, static_cast<double>(std::fabs(base.left[i] - through.left[i])));
+    check(worst < 1e-6, "a pack slot without a pack passes the audio through", fmt("largest difference %.3g", worst));
+  }
+
+  void testGainPack() {
+    std::printf("\n== Example gain pack in a pack slot ==\n");
+    vial_packs::Registry& packs = vial_packs::Registry::get();
+    for (const std::string& m : packs.messages())
+      std::printf("  note: %s\n", m.c_str());
+    const int slot = packs.slotOf("gain");
+    check(slot == 0, "the scan finds the gain pack", fmt("slot %.0f", static_cast<double>(slot)));
+    if (slot < 0)
+      return;
+    packs.loadLibraries();
+    for (const std::string& m : packs.messages())
+      std::printf("  note: %s\n", m.c_str());
+    check(packs.slot(slot)->api.load() != nullptr, "the gain library loads", packs.slot(slot)->load_error);
+    Rig dry, wet;
+    wet.set("packfx0_on", 1.0f);
+    wet.set("packfx0_p0", 6.0f);
+    Generator silence = [](int, float& l, float& r) { l = r = 0.0f; };
+    dry.render(kSampleRate / 2, silence);
+    wet.render(kSampleRate / 2, silence);
+    Stereo a = dry.render(kSampleRate, noise());
+    Stereo b = wet.render(kSampleRate, noise());
+    double ratio = 0.0;
+    int count = 0;
+    for (size_t i = 1000; i < a.left.size(); ++i)
+      if (std::fabs(a.left[i]) > 0.05f) { ratio += b.left[i] / a.left[i]; ++count; }
+    ratio /= std::max(count, 1);
+    check(std::fabs(ratio - 1.9953) < 0.01, "+6 dB gain through the pack slot", fmt("mean gain %.4f", ratio));
   }
 
   void testUltracomb() {
@@ -2981,7 +3078,17 @@ namespace {
 int main(int argc, char** argv) {
   std::printf("VialFX engine test\n");
   try {
-    if (argc > 2 && std::string(argv[1]) == "ultracomb-pack") {
+    if (argc > 1 && std::string(argv[1]) == "pack-gain") {
+      testGainPack();
+      std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+      return g_failures == 0 ? 0 : 1;
+    }
+    else if (argc > 1 && std::string(argv[1]) == "pack-slot") {   // VIAL_EFFECT_PACKS=<folder with packs>
+      testPackSlot();
+      std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+      return g_failures == 0 ? 0 : 1;
+    }
+    else if (argc > 2 && std::string(argv[1]) == "ultracomb-pack") {
       testUltracombPack(argv[2]);
       std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
       return g_failures == 0 ? 0 : 1;

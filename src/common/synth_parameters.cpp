@@ -25,6 +25,8 @@
 #include "synth_oscillator.h"
 #include "synth_strings.h"
 #include "voice_handler.h"
+#include "build_channel.h"
+#include "../../third_party/vial-effects/loader/pack_registry.h"
 #include "wavetable.h"
 #include "utils.h"
 
@@ -1172,6 +1174,43 @@ namespace vital {
                                              "Utility", "Freq Shifter", "Vibrato", "Tremolo", "Resonator",
 #include "../generated/vial_effects/effect_names.inc"
                                              };
+      // Effect packs: the generic pack effects (packfx0..) take the name, range, scale and default of the parameters of
+      // the pack that sits in that slot. Done before the copies are made, so every instance gets them.
+      {
+        vial_packs::Registry& packs = vial_packs::Registry::get();
+        // Only manifests are read here (this runs during static initialization); libraries are opened later.
+        if (packs.generation() == 0)
+          packs.scan(vial_packs::defaultFolders(), "vialfx", VIALFX_PACK_HOST_VERSION);
+        for (int slot = 0; slot < vial_packs::kPoolSize; ++slot) {
+          const vial_packs::Pack* pack = packs.slot(slot);
+          if (!pack)
+            continue;
+          const std::string prefix = "packfx" + std::to_string(slot);
+          for (size_t i = 0; i < pack->params.size(); ++i) {
+            const vial_packs::Param& p = pack->params[i];
+            auto found = details_lookup_.find(prefix + "_p" + std::to_string(i));
+            if (found == details_lookup_.end())
+              continue;
+            ValueDetails& d = found->second;
+            d.min = p.min;
+            d.max = p.max;
+            d.default_value = p.default_value;
+            d.display_multiply = p.display_multiply;
+            d.post_offset = p.post_offset;
+            d.display_units = p.units;
+            d.display_name = pack->name + " " + p.display;
+            d.local_description = d.display_name;
+            static const std::map<std::string, ValueDetails::ValueScale> kScales = {
+              { "kIndexed", ValueDetails::kIndexed }, { "kLinear", ValueDetails::kLinear },
+              { "kQuadratic", ValueDetails::kQuadratic }, { "kCubic", ValueDetails::kCubic },
+              { "kQuartic", ValueDetails::kQuartic }, { "kSquareRoot", ValueDetails::kSquareRoot },
+              { "kExponential", ValueDetails::kExponential } };
+            auto scale = kScales.find(p.scale);
+            d.value_scale = scale != kScales.end() ? scale->second : ValueDetails::kLinear;
+          }
+        }
+      }
+
       for (int e = 0; e < static_cast<int>(sizeof(kEffectIds) / sizeof(kEffectIds[0])); ++e) {
         std::string id = kEffectIds[e];
         std::string title = kEffectTitles[e];
