@@ -296,6 +296,57 @@ namespace vial_packs {
     }
   }
 
+  void Registry::clearMissing() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    missing_.assign(kPoolSize, "");
+    stash_.clear();
+  }
+
+  int Registry::addMissing(const std::string& id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (missing_.size() < static_cast<size_t>(kPoolSize))
+      missing_.resize(kPoolSize);
+    for (int k = 0; k < kPoolSize; ++k) {
+      if (missing_[k] == id)
+        return k;
+    }
+    for (int k = 0; k < kPoolSize; ++k) {
+      if ((k >= static_cast<int>(slots_.size()) || !slots_[k]) && missing_[k].empty()) {
+        missing_[k] = id;
+        return k;
+      }
+    }
+    return -1;
+  }
+
+  std::string Registry::missingId(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slot >= 0 && slot < static_cast<int>(missing_.size()) ? missing_[slot] : std::string();
+  }
+
+  void Registry::stashMissing(const std::string& id, const std::string& controls_json, const std::string& modulations_json) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    stash_[id] = std::make_pair(controls_json, modulations_json);
+  }
+
+  std::vector<std::string> Registry::missingIds() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::string> ids;
+    for (const auto& entry : stash_)
+      ids.push_back(entry.first);
+    return ids;
+  }
+
+  bool Registry::stashed(const std::string& id, std::string& controls_json, std::string& modulations_json) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = stash_.find(id);
+    if (it == stash_.end())
+      return false;
+    controls_json = it->second.first;
+    modulations_json = it->second.second;
+    return true;
+  }
+
   const Pack* Registry::slot(int k) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return k >= 0 && k < static_cast<int>(slots_.size()) ? slots_[k] : nullptr;

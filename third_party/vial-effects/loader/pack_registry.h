@@ -5,6 +5,7 @@
 #include "../sdk/vial_effect.h"
 
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -50,12 +51,23 @@ namespace vial_packs {
       const Pack* slot(int k) const;
       int slotOf(const std::string& id) const;        // -1 if not installed
       std::vector<std::string> messages() const;      // problems found by the last scan / load, for the host to show
+      // Packs that a loaded preset needs and that are not installed. Such an effect sits in a free pool slot, is bypassed and
+      // shows "missing: <id>"; what the preset says about it is kept (stash) and written back when the preset is saved.
+      void clearMissing();
+      int addMissing(const std::string& id);                      // returns the free slot used, or -1 if there is none
+      std::string missingId(int slot) const;                      // empty if the slot is not a missing pack
+      void stashMissing(const std::string& id, const std::string& controls_json, const std::string& modulations_json);
+      std::vector<std::string> missingIds() const;
+      bool stashed(const std::string& id, std::string& controls_json, std::string& modulations_json) const;
+
       int generation() const { return generation_.load(); }   // increases with every scan
 
     private:
       mutable std::mutex mutex_;
       std::vector<Pack*> slots_;                      // kPoolSize entries, owned (packs are kept for the process lifetime)
       std::vector<std::string> messages_;
+      std::vector<std::string> missing_;                // per slot: the id of a missing pack, or empty
+      std::map<std::string, std::pair<std::string, std::string>> stash_;
       std::atomic<int> generation_{0};
   };
 

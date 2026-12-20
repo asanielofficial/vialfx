@@ -94,6 +94,13 @@ namespace fx_ui {
       std::transform(title.begin(), title.end(), title.begin(), [](unsigned char c) { return std::toupper(c); });
       return title;
     }
+    if (type >= vital::constants::kPack1) {   // a pack that a loaded preset needs and that is not installed
+      std::string missing = vial_packs::Registry::get().missingId(type - vital::constants::kPack1);
+      if (!missing.empty()) {
+        std::transform(missing.begin(), missing.end(), missing.begin(), [](unsigned char c) { return std::toupper(c); });
+        return "MISSING: " + missing;
+      }
+    }
     static const char* kTitles[kNumTypes] = { "CHORUS", "COMPRESSOR", "DELAY", "DISTORTION", "EQ", "FILTER",
                                               "FLANGER", "PHASER", "REVERB", "MORPH", "PITCH SHIFTER", "UTILITY",
                                               "FREQ SHIFTER", "VIBRATO", "TREMOLO", "RESONATOR",

@@ -20,7 +20,7 @@
 #include "other_filter.h"
 #include "distortion.h"
 #include "vial_effect.h"
-#include "../../third_party/vial-effects/loader/pack_registry.h"
+#include "../../third_party/vial-effects/loader/pack_presets.h"
 
 #include <dlfcn.h>
 
@@ -1689,6 +1689,57 @@ namespace {
     check(std::fabs(ratio - 1.9953) < 0.01, "+6 dB gain through the pack slot", fmt("mean gain %.4f", ratio));
   }
 
+  void testPackPresets() {
+    std::printf("\n== Presets name packs by id ==\n");
+    using json = nlohmann::json;
+    vial_packs::Registry& packs = vial_packs::Registry::get();
+    check(packs.slotOf("ultracomb") == 0, "the ultracomb pack is installed in slot 0");
+    const vial_packs::PoolLayout layout = { vital::constants::kPack1, vital::kMaxEffectInstances };
+    const int type = layout.first_type;
+    const int token = 1 + type * layout.instances, copy_token = token + 1;
+
+    json original = { { "packfx0_on", 1.0 }, { "packfx0_p0", 0.7 }, { "packfx0_p4", 12.5 }, { "packfx0_2_p4", 5.0 },
+                      { "packfx0_2_on", 1.0 }, { "chorus_on", 1.0 },
+                      { "modulations", json::array({ { { "source", "lfo_1" }, { "destination", "packfx0_p2" } },
+                                                       { { "source", "lfo_2" }, { "destination", "chorus_mix" } } }) },
+                      { "effect_chain", json::array({ token, copy_token, 1 }) } };
+    json saved = original;
+    vial_packs::toPortable(saved, layout);
+    check(saved.count("ultracomb.on") && saved["ultracomb.strength"] == 0.7 && saved["ultracomb.speed"] == 12.5 &&
+          saved["ultracomb_2.speed"] == 5.0 && saved.count("ultracomb_2.on"), "controls are saved as <id>.<param id>");
+    bool generic = false;
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+      generic = generic || it.key().rfind("packfx", 0) == 0;
+    check(!generic, "no pool slot name is saved");
+    check(saved["modulations"][0]["destination"] == "ultracomb.flanging" && saved["modulations"][1]["destination"] == "chorus_mix",
+          "modulation destinations use the pack's parameter ids");
+    check(saved["effect_packs"][std::to_string(type)] == "ultracomb", "the chain says which pack its pack type is");
+
+    json loaded = saved;
+    vial_packs::fromPortable(loaded, layout);
+    check(loaded == [&] { json o = original; o.erase("effect_packs"); return o; }() ||
+          (loaded["packfx0_p0"] == 0.7 && loaded["packfx0_2_p4"] == 5.0 && loaded["modulations"][0]["destination"] == "packfx0_p2" &&
+           loaded["effect_chain"] == original["effect_chain"]),
+          "loading restores the controls, modulations and chain");
+
+    // A pack that is not installed: bypassed in a free slot, remembered, and written back by the next save.
+    json ghost = { { "ghost.on", 1.0 }, { "ghost.level", 0.5 }, { "chorus_on", 1.0 },
+                   { "modulations", json::array({ { { "source", "lfo_1" }, { "destination", "ghost.level" } } }) },
+                   { "effect_chain", json::array({ 1 + (type + 4) * layout.instances }) },
+                   { "effect_packs", { { std::to_string(type + 4), "ghost" } } } };
+    vial_packs::fromPortable(ghost, layout);
+    const int slot = [&] { for (int k = 0; k < vial_packs::kPoolSize; ++k) if (packs.missingId(k) == "ghost") return k; return -1; }();
+    check(slot == 1, "the missing pack gets a free slot", fmt("slot %.0f", static_cast<double>(slot)));
+    check(packs.slot(slot) == nullptr, "that slot has no pack (the effect is bypassed)");
+    check(ghost["effect_chain"][0] == 1 + (type + slot) * layout.instances, "its chain entry points at that slot");
+    check(!ghost.count("ghost.on") && ghost["modulations"].empty(), "its entries are not applied");
+    json again = { { "effect_chain", ghost["effect_chain"] } };
+    vial_packs::toPortable(again, layout);
+    check(again.count("ghost.on") && again["ghost.level"] == 0.5 && again["modulations"][0]["destination"] == "ghost.level" &&
+          again["effect_packs"][std::to_string(type + slot)] == "ghost", "saving again keeps the missing pack's settings");
+    packs.clearMissing();
+  }
+
   void testUltracomb() {
     std::printf("\n== Ultracomb ==\n");
     Rig baseline_rig;
@@ -3078,7 +3129,12 @@ namespace {
 int main(int argc, char** argv) {
   std::printf("VialFX engine test\n");
   try {
-    if (argc > 1 && std::string(argv[1]) == "pack-gain") {
+    if (argc > 1 && std::string(argv[1]) == "pack-presets") {
+      testPackPresets();
+      std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
+      return g_failures == 0 ? 0 : 1;
+    }
+    else if (argc > 1 && std::string(argv[1]) == "pack-gain") {
       testGainPack();
       std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
       return g_failures == 0 ? 0 : 1;

@@ -20,6 +20,9 @@
 #include "fx_tables.h"
 #include "midi_manager.h"
 #include "sample_source.h"
+#if VITAL_FX
+#include "../../third_party/vial-effects/loader/pack_presets.h"
+#endif
 #include "synth_base.h"
 #include "synth_constants.h"
 #include "synth_oscillator.h"
@@ -201,6 +204,10 @@ json LoadSave::stateToJson(SynthBase* synth, const CriticalSection& critical_sec
     std::string name = synth->getMacroName(i).toStdString();
     data["macro" + std::to_string(i + 1)] = name;
   }
+#if VITAL_FX
+  // Packs are named by id in a preset, never by pool slot.
+  vial_packs::toPortable(settings_data, { vital::constants::kPack1, vital::kMaxEffectInstances });
+#endif
   data["settings"] = settings_data;
   return data;
 }
@@ -1113,6 +1120,9 @@ bool LoadSave::jsonToState(SynthBase* synth, std::map<std::string, String>& save
   if (compare_versions < 0 || data["settings"].count("sub_octave"))
     data = updateFromOldVersion(data);
   
+#if VITAL_FX
+  vial_packs::fromPortable(data["settings"], { vital::constants::kPack1, vital::kMaxEffectInstances });
+#endif
   json settings = data["settings"];
   json modulations = settings["modulations"];
   json sample = settings["sample"];
