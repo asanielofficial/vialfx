@@ -4,7 +4,6 @@
 
 #include "ultracomb.h"
 #include "value.h"
-#include "futils.h"
 
 #include <algorithm>
 #include <memory>
@@ -15,26 +14,10 @@ namespace {
 
   // Order of "params" in effect.json. The host-owned "on" switch is not part of it.
   enum Param { kStrength, kPhasing, kFlanging, kChaos, kSpeed, kMultiplier, kLowCut, kHighCut, kNumParams };
-  constexpr float kLowCutMin = 4.906891f, kLowCutMax = 14.425215f;   // log2 of 30 Hz and about 21.6 kHz
-
-  // The scaling the hosts apply to these controls (quartic for the delay times, 2^x for the cut frequencies).
-  float scaled(int index, float v) {
-    switch (index) {
-      case kFlanging:
-      case kChaos: {
-        v = std::max(v, 0.0f);
-        v *= v;
-        return v * v;
-      }
-      case kLowCut:
-      case kHighCut: return futils::pow(2.0f, std::min(std::max(v, kLowCutMin), kLowCutMax));
-      default: return v;
-    }
-  }
 
   const int kInputOf[kNumParams] = { Ultracomb::kStrength, Ultracomb::kPhasing, Ultracomb::kFlanging, Ultracomb::kChaos,
                                      Ultracomb::kSpeed, Ultracomb::kMultiplier, Ultracomb::kLowCut, Ultracomb::kHighCut };
-  const float kDefaults[kNumParams] = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, kLowCutMin, kLowCutMax };
+  const float kDefaults[kNumParams] = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 30.0f, 21500.0f };
 
   struct Instance {
     Ultracomb ultracomb;
@@ -46,7 +29,7 @@ namespace {
       ultracomb.setSampleRate(static_cast<int>(sample_rate));
       for (int i = 0; i < kNumParams; ++i) {
         ultracomb.plug(&values[i], kInputOf[i]);
-        values[i].set(scaled(i, kDefaults[i]));
+        values[i].set(kDefaults[i]);
       }
     }
   };
@@ -62,7 +45,7 @@ namespace {
 
   void setParam(VialEffectInstance i, int index, float value) {
     if (index >= 0 && index < kNumParams)
-      static_cast<Instance*>(i)->values[index].set(scaled(index, value));
+      static_cast<Instance*>(i)->values[index].set(value);
   }
 
   void process(VialEffectInstance handle, const float* const* in, float* const* out, int frames) {

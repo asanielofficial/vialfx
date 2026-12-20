@@ -1,0 +1,45 @@
+name: Effect packs (test build)
+
+# Builds the effect packs of third_party/vial-effects/packs for Windows, macOS and Linux and packs them as
+# <id>-<version>-<os>.zip plus pack.json (the layout VialLauncher expects). Artifacts only: releasing a pack is done
+# from the pack's own repository (see third_party/vial-effects/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: Pack id
+        default: ultracomb
+      version:
+        description: Pack version
+        default: 1.0.0
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: windows-2022, name: windows-x64 }
+          - { os: macos-14, name: macos-universal }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the library
+        shell: bash
+        run: |
+          python3 third_party/vial-effects/tools/build_pack.py "${{ inputs.pack }}" --vital-src src --out dist/lib
+      - name: Package
+        shell: bash
+        run: |
+          lib=$(ls dist/lib/*.*)
+          python3 third_party/vial-effects/tools/make_pack.py "${{ inputs.pack }}" ${{ matrix.name }} "$lib" --version "${{ inputs.version }}" --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ inputs.pack }}-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/pack.json
