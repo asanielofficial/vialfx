@@ -1,7 +1,9 @@
 # Effect packs in VialFX: how the loader will work
 
-Status: design for the loader (task 3). The SDK (`third_party/vial-effects/sdk/vial_effect.h`) and the Ultracomb pack
-(`third_party/vial-effects/packs/ultracomb`) exist; the loader is not built yet. The pack format is the one in
+Status (2026-12-20): the registry, the seven generic pack effects, the pack module, the generated panel and the preset /
+modulation naming by pack id are built and tested headless (`engine_test pack-slot`, `pack-gain`, `pack-presets`). Not built
+yet: "Rescan effects", loading on a worker thread with late binding, showing skipped-pack messages and the first-load notice
+in the plugin, switches/menus from `strings`, a custom folder setting (until then: the `VIAL_EFFECT_PACKS` environment variable). The pack format is the one in
 VialLauncher `docs/EFFECT_PACKS.md`; nothing here changes it.
 
 ## Fixed pack slots, named by pack
