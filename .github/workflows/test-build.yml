@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Mark the build as a test build
         run: |
@@ -76,6 +78,8 @@ jobs:
       CL: /bigobj
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Mark the build as a test build
         shell: bash

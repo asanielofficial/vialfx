@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Mark the build channel
         shell: bash
@@ -192,6 +194,8 @@ jobs:
       CL: /bigobj
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Mark the build channel
         shell: bash
@@ -330,6 +334,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Mark the build channel
         shell: bash
