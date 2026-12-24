@@ -38,9 +38,9 @@ SynthBase::SynthBase() : expired_(false) {
   *self_reference_ = this;
 
 #if VITAL_FX
-  // Effect packs: open the libraries of the packs found at start-up before the engine creates its effects (not on the
-  // audio thread; a worker thread with late binding comes with the "Rescan effects" command).
-  vial_packs::Registry::get().loadLibraries();
+  // Effect packs: the libraries open on a worker thread; a pack effect is bypassed until its library is ready and then
+  // binds to it (PackModule::processWithInput).
+  vial_packs::Registry::get().startLoading();
 #endif
 
   engine_ = std::make_unique<vital::SoundEngine>();
@@ -73,7 +73,11 @@ SynthBase::SynthBase() : expired_(false) {
   Startup::doStartupChecks(midi_manager_.get());
 }
 
-SynthBase::~SynthBase() { }
+SynthBase::~SynthBase() {
+#if VITAL_FX
+  vial_packs::Registry::get().finishLoading();
+#endif
+}
 
 void SynthBase::valueChanged(const std::string& name, vital::mono_float value) {
   // A parameter that this engine does not implement (e.g. synth-only ones in the effect build) is ignored

@@ -66,6 +66,7 @@
 #include "synth_gui_interface.h"
 #include "synth_section.h"
 #include "../../../third_party/vial-effects/loader/pack_registry.h"
+#include "../../common/build_channel.h"
 #include "text_look_and_feel.h"
 
 #include <algorithm>
@@ -1108,11 +1109,32 @@ class FxEffectList : public SynthSection, public ScrollBar::Listener {
       }
       options.addItem(-1, "");
       options.addItem(fx_ui::kNumTypes + 1, "Parallel Split");
+      options.addItem(-1, "");
+      options.addItem(kRescanPacksId, "Rescan effect packs");
       showPopupSelector(this, Point<int>(add_button_->getX(), add_button_->getBottom()), options,
                         [this](int selection) {
+                          if (selection == kRescanPacksId) {
+                            rescanEffectPacks();
+                            return;
+                          }
                           for (Listener* listener : listeners_)
                             listener->addEffectRequested(selection - 1);
                         });
+    }
+
+    enum { kRescanPacksId = 100000 };
+
+    // "Rescan effect packs": looks at the pack folders again and tells what it found. See Registry::rescan for what applies
+    // right away (a pack whose library failed to open) and what needs a restart of the host.
+    void rescanEffectPacks() {
+      std::vector<std::string> notes = vial_packs::Registry::get().rescan(vial_packs::defaultFolders(), "vialfx",
+                                                                       VIALFX_PACK_HOST_VERSION);
+      String text;
+      for (const std::string& note : notes)
+        text += String(note) + "\n";
+      if (text.isEmpty())
+        text = "No changes. The effect packs found when the plugin started are up to date.";
+      AlertWindow::showMessageBoxAsync(AlertWindow::InfoIcon, "Effect packs", text);
     }
 
     void visibleAreaChanged(int position) {

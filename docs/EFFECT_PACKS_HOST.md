@@ -1,9 +1,9 @@
 # Effect packs in VialFX: how the loader will work
 
 Status (2026-12-20): the registry, the seven generic pack effects, the pack module, the generated panel and the preset /
-modulation naming by pack id are built and tested headless (`engine_test pack-slot`, `pack-gain`, `pack-presets`). Not built
-yet: "Rescan effects", loading on a worker thread with late binding, showing skipped-pack messages and the first-load notice
-in the plugin, switches/menus from `strings`, a custom folder setting (until then: the `VIAL_EFFECT_PACKS` environment variable). The pack format is the one in
+modulation naming by pack id are built and tested headless (`engine_test pack-slot`, `pack-gain`, `pack-presets`). Libraries open on a worker thread (the pack effect is bypassed until its library is ready, then binds), and the add menu has
+"Rescan effect packs" (a library that failed to open is retried and binds at once; a new, removed or updated pack needs a
+restart because a slot's parameter details are fixed at start-up). Not built yet: the first-load notice in the plugin, switches/menus from `strings`, a custom folder setting (until then: the `VIAL_EFFECT_PACKS` environment variable). The pack format is the one in
 VialLauncher `docs/EFFECT_PACKS.md`; nothing here changes it.
 
 ## Fixed pack slots, named by pack
