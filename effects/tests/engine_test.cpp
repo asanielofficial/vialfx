@@ -3200,11 +3200,12 @@ namespace {
           rig->set("pitch_shifter_dry_wet", 0.5f); rig->set("pitch_shifter_pitch", 3.0f); run(15000);
         }
       }
-      for (int type : { 0, 2, 5, 9, 11, 13 }) {            // spectral morph: idle, engaged, back to idle
+      for (int type : { 0, 2, 5, 9, 11, 13, 14, 15 }) {    // spectral morph: idle, engaged, back to idle
         auto rig = make();
         Generator g = mixed();
+        Generator side = sine(330.0f);
         int pos = 0;
-        auto run = [&](int n) { Stereo o = rig->render(n, [&](int i, float& l, float& r) { g(pos + i, l, r); }, 128); pos += n; emit(o); };
+        auto run = [&](int n) { Stereo o = rig->render(n, [&](int i, float& l, float& r) { g(pos + i, l, r); }, 128, &side); pos += n; emit(o); };
         run(9000);
         rig->set("input_spectral_morph_type", float(type)); rig->set("input_spectral_morph_amount", 0.7f); run(20000);
         rig->set("input_spectral_morph_amount", 0.0f); run(20000);

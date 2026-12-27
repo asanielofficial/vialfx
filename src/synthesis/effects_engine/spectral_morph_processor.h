@@ -496,8 +496,9 @@ namespace vital {
       // emphasis lifts the highs, flatten levels the carrier's bands first, noise adds a hiss in the top bands
       // that follows the modulator's highs (consonants), and the gate silences the output when the modulator does.
       struct VocoderChannel {
-        float carrier_state[kMaxVocodeBands][4] = {};
-        float modulator_state[kMaxVocodeBands][4] = {};
+        // Filter states, laid out [state][band] so that the bands run as one vector loop.
+        float carrier_state[4][kMaxVocodeBands] = {};
+        float modulator_state[4][kMaxVocodeBands] = {};
         float envelope[kMaxVocodeBands] = {};
         float carrier_envelope[kMaxVocodeBands] = {};
         float average[kMaxVocodeBands] = {};
@@ -536,8 +537,12 @@ namespace vital {
         for (int b = 0; b < bands; ++b) {
           float frequency = low * std::exp2((b + 0.5f) * spacing);
           designBandPass(frequency, spacing * 1.6f, sample_rate, synth_coef_[b]);
+          for (int k = 0; k < 3; ++k)
+            synth_t_[k][b] = synth_coef_[b][k];
           float shifted = std::max(40.0f, std::min(frequency / ratio, 0.45f * sample_rate));
           designBandPass(shifted, spacing * 1.6f, sample_rate, analysis_coef_[b]);
+          for (int k = 0; k < 3; ++k)
+            analysis_t_[k][b] = analysis_coef_[b][k];
           band_frequency_[b] = frequency;
           // The follower's times, no shorter than about a period of the band (the rectified band signal ripples).
           float floor_time = 0.6f / shifted;
@@ -552,26 +557,62 @@ namespace vital {
         VocoderChannel& v = vocoder_[c];
         const int bands = vocode_bands_;
         float sum = 0.0f;
-        for (int b = 0; b < bands; ++b) {
-          const float* ac = analysis_coef_[b];
-          const float* sc = synth_coef_[b];
-          float* mz = v.modulator_state[b];
-          float* cz = v.carrier_state[b];
-          float m = modulator, x = carrier;
-          for (int stage = 0; stage < 2; ++stage) {
-            float y = ac[0] * m + mz[2 * stage];
-            mz[2 * stage] = -ac[1] * y + mz[2 * stage + 1];
-            mz[2 * stage + 1] = -ac[0] * m - ac[2] * y;
-            m = y;
-            float z = sc[0] * x + cz[2 * stage];
-            cz[2 * stage] = -sc[1] * z + cz[2 * stage + 1];
-            cz[2 * stage + 1] = -sc[0] * x - sc[2] * z;
-            x = z;
+        // Two band-pass biquads per band for the modulator and for the carrier, then the follower and the mix. Each
+        // pass runs over all bands at once (the bands are independent), which the compiler turns into SIMD code.
+        float m[kMaxVocodeBands], x[kMaxVocodeBands];
+        {
+          const float* __restrict a0 = analysis_t_[0];
+          const float* __restrict a1 = analysis_t_[1];
+          const float* __restrict a2 = analysis_t_[2];
+          const float* __restrict s0 = synth_t_[0];
+          const float* __restrict s1 = synth_t_[1];
+          const float* __restrict s2 = synth_t_[2];
+          float* __restrict mz0 = v.modulator_state[0];
+          float* __restrict mz1 = v.modulator_state[1];
+          float* __restrict cz0 = v.carrier_state[0];
+          float* __restrict cz1 = v.carrier_state[1];
+          for (int b = 0; b < bands; ++b) {
+            float y = a0[b] * modulator + mz0[b];
+            mz0[b] = -a1[b] * y + mz1[b];
+            mz1[b] = -a0[b] * modulator - a2[b] * y;
+            m[b] = y;
+            float z = s0[b] * carrier + cz0[b];
+            cz0[b] = -s1[b] * z + cz1[b];
+            cz1[b] = -s0[b] * carrier - s2[b] * z;
+            x[b] = z;
           }
-          float level = std::fabs(m);
-          v.envelope[b] += (level - v.envelope[b]) * (level > v.envelope[b] ? attack_coef_[b] : release_coef_[b]);
-          v.carrier_envelope[b] += (std::fabs(x) - v.carrier_envelope[b]) * carrier_coef_;
-          sum += x * v.envelope[b] * v.band_gain[b];
+          float* __restrict mz2 = v.modulator_state[2];
+          float* __restrict mz3 = v.modulator_state[3];
+          float* __restrict cz2 = v.carrier_state[2];
+          float* __restrict cz3 = v.carrier_state[3];
+          for (int b = 0; b < bands; ++b) {
+            float in = m[b];
+            float y = a0[b] * in + mz2[b];
+            mz2[b] = -a1[b] * y + mz3[b];
+            mz3[b] = -a0[b] * in - a2[b] * y;
+            m[b] = y;
+            float cin = x[b];
+            float z = s0[b] * cin + cz2[b];
+            cz2[b] = -s1[b] * z + cz3[b];
+            cz3[b] = -s0[b] * cin - s2[b] * z;
+            x[b] = z;
+          }
+        }
+        {
+          float* __restrict envelope = v.envelope;
+          float* __restrict carrier_envelope = v.carrier_envelope;
+          const float* __restrict gain = v.band_gain;
+          const float* __restrict attack = attack_coef_;
+          const float* __restrict release = release_coef_;
+          const float carrier_coef = carrier_coef_;
+          for (int b = 0; b < bands; ++b) {
+            float level = std::fabs(m[b]);
+            float e = envelope[b];
+            e += (level - e) * (level > e ? attack[b] : release[b]);
+            envelope[b] = e;
+            carrier_envelope[b] += (std::fabs(x[b]) - carrier_envelope[b]) * carrier_coef;
+            sum += x[b] * e * gain[b];
+          }
         }
 
         if (++v.tick >= kVocodeControlRate) {
@@ -1120,6 +1161,8 @@ namespace vital {
 
       static constexpr int kVocodeControlRate = 32;
       VocoderChannel vocoder_[2];
+      float synth_t_[3][kMaxVocodeBands] = {};      // the coefficients again, [coefficient][band], for the vector loops
+      float analysis_t_[3][kMaxVocodeBands] = {};
       float synth_coef_[kMaxVocodeBands][3] = {};
       float analysis_coef_[kMaxVocodeBands][3] = {};
       float attack_coef_[kMaxVocodeBands] = {};

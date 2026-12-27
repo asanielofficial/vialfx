@@ -17,6 +17,7 @@
 #pragma once
 
 #include "JuceHeader.h"
+#include "real_fft.h"
 
 namespace vital {
   #if INTEL_IPP
@@ -58,6 +59,28 @@ namespace vital {
       std::unique_ptr<Ipp8u[]> spec_;
       std::unique_ptr<Ipp8u[]> spec_buffer_;
       std::unique_ptr<Ipp8u[]> buffer_;
+
+      JUCE_LEAK_DETECTOR(FourierTransform)
+  };
+
+  #elif !defined(__APPLE__)
+
+  // Windows and Linux: the portable JUCE fallback transforms real data as a full complex FFT; this is about
+  // twice as fast (see real_fft.h). macOS keeps Accelerate.
+  class FourierTransform {
+    public:
+      FourierTransform(int bits) : size_(1 << bits), fft_(bits) { }
+
+      void transformRealForward(float* data) { fft_.forward(data); }
+
+      void transformRealInverse(float* data) {
+        fft_.inverse(data);
+        memset(data + size_, 0, size_ * sizeof(float));
+      }
+
+    private:
+      int size_;
+      RealFft fft_;
 
       JUCE_LEAK_DETECTOR(FourierTransform)
   };
