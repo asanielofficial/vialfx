@@ -9,6 +9,9 @@
  * This file is part of VialFX and is licensed under the GNU General Public License v3 or later.
  */
 
+#ifdef PROFILE_CALLGRIND
+#include <valgrind/callgrind.h>
+#endif
 #include "JuceHeader.h"
 #include "sound_engine.h"
 #include "synth_constants.h"
@@ -3106,6 +3109,112 @@ namespace {
     check(true, "transpose / MPE / spectrogram controls accept values");
   }
 
+
+  // `engine_test bench [seconds]`: cost of each part of the engine, in percent of one core at 44.1 kHz.
+  double benchRun(const std::function<void(Rig&)>& setup, int oversampling, int seconds) {
+    double best = 1e9;
+    for (int rep = 0; rep < 3; ++rep) {
+      Rig rig;
+      rig.controls["oversampling"]->set(static_cast<float>(oversampling));
+      setup(rig);
+      rig.render(kSampleRate / 4, noise(), 128);   // settle
+      auto start = std::chrono::steady_clock::now();
+      Stereo out = rig.render(kSampleRate * seconds, noise(), 128);
+      double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+      best = std::min(best, elapsed);
+    }
+    return 100.0 * best / seconds;
+  }
+
+  void benchAll(int seconds, const std::string& filter = "") {
+    std::printf("\n== bench: %% of one core at 44.1 kHz, best of 3 (lower is better) ==\n");
+    std::printf("%-34s %8s %8s\n", "case", "1x", "2x");
+    auto row = [&](const std::string& name, const std::function<void(Rig&)>& setup) {
+      if (!filter.empty() && name.find(filter) == std::string::npos)
+        return;
+      std::printf("%-34s %8.2f %8.2f\n", name.c_str(), benchRun(setup, 0, seconds), benchRun(setup, 1, seconds));
+      std::fflush(stdout);
+    };
+    row("idle (nothing on)", [](Rig&) {});
+    for (int type = 0; type < vital::constants::kNumEffects; ++type) {
+      std::string id = vital::FxEffectChain::instanceId(type, 0);
+      row("effect: " + id, [id](Rig& r) { r.set(id + "_on", 1.0f); });
+    }
+    for (int mode = 0; mode < 4; ++mode)
+      row("pitch shifter shifting, mode " + std::to_string(mode), [mode](Rig& r) {
+        r.set("pitch_shifter_on", 1.0f); r.set("pitch_shifter_mode", float(mode)); r.set("pitch_shifter_pitch", 5.0f); });
+    row("filter 1 on", [](Rig& r) { setFilter(r, 1, true, 80.0f); });
+    row("filter 1+2 on", [](Rig& r) { setFilter(r, 1, true, 80.0f); setFilter(r, 2, true, 80.0f); });
+    for (int model = 0; model < 8; ++model)
+      row("filter 1 model " + std::to_string(model), [model](Rig& r) { setFilter(r, 1, true, 80.0f, model); });
+    for (int t = 1; t <= 16; ++t)
+      row("input spectral morph " + std::to_string(t), [t](Rig& r) {
+        r.set("input_spectral_morph_type", static_cast<float>(t));
+        r.set("input_spectral_morph_amount", 0.7f); });
+    for (int t = 1; t <= 9; ++t)
+      row("input distortion " + std::to_string(t), [t](Rig& r) {
+        r.set("input_distortion_type", static_cast<float>(t));
+        r.set("input_distortion_amount", 0.7f); });
+    for (int n = 2; n <= vital::constants::kNumEffects; n += 3)
+      row("first " + std::to_string(n) + " effects on", [n](Rig& r) {
+        for (int type = 0; type < n; ++type) r.set(vital::FxEffectChain::instanceId(type, 0) + "_on", 1.0f); });
+    row("everything on", [](Rig& r) {
+      for (int type = 0; type < vital::constants::kNumEffects; ++type)
+        r.set(vital::FxEffectChain::instanceId(type, 0) + "_on", 1.0f);
+      setFilter(r, 1, true, 80.0f); setFilter(r, 2, true, 80.0f); });
+  }
+
+
+  // `engine_test dump <file>`: raw output of a set of scenarios, to compare the audio of two builds.
+  void dumpScenarios(const char* path) {
+    std::FILE* f = std::fopen(path, "wb");
+    auto emit = [&](const Stereo& o) {
+      std::fwrite(o.left.data(), sizeof(float), o.left.size(), f);
+      std::fwrite(o.right.data(), sizeof(float), o.right.size(), f);
+    };
+    auto mixed = []() {
+      Generator n = noise(), s = sine(220.0f);
+      return Generator([n, s](int i, float& l, float& r) {
+        float a, b, c, d; n(i, a, b); s(i, c, d);
+        float env = 0.5f + 0.5f * std::sin(i * 0.0005f);
+        l = 0.5f * a * env + c; r = 0.5f * b * env + d; });
+    };
+    for (int oversampling : { 0, 1 }) {
+      auto make = [&]() { auto r = std::make_unique<Rig>(); r->controls["oversampling"]->set(float(oversampling)); return r; };
+      for (int mode = 0; mode < 4; ++mode) {
+        for (int comp = 0; comp < 3; comp += 2) {
+          auto rig = make();
+          rig->set("pitch_shifter_on", 1.0f);
+          rig->set("pitch_shifter_mode", float(mode));
+          rig->set("pitch_shifter_compensation", float(comp));
+          Generator g = mixed();
+          int pos = 0;
+          auto run = [&](int n) { Stereo o = rig->render(n, [&](int i, float& l, float& r) { g(pos + i, l, r); }, 100); pos += n; emit(o); };
+          run(20000);                                          // neutral
+          rig->set("pitch_shifter_pitch", 7.0f); run(20000);    // shifting
+          rig->set("pitch_shifter_pitch", 0.0f); run(20000);    // back to neutral
+          rig->set("pitch_shifter_formant_control", 1.0f); rig->set("pitch_shifter_formant", 5.0f); run(20000);
+          rig->set("pitch_shifter_formant", 0.0f); run(12000);
+          rig->set("pitch_shifter_pitch", -5.0f); rig->set("pitch_shifter_dry_wet", 0.0f); run(15000);
+          rig->set("pitch_shifter_dry_wet", 1.0f); run(15000);
+          rig->set("pitch_shifter_dry_wet", 0.5f); rig->set("pitch_shifter_pitch", 3.0f); run(15000);
+        }
+      }
+      for (int type : { 0, 2, 5, 9, 11, 13 }) {            // spectral morph: idle, engaged, back to idle
+        auto rig = make();
+        Generator g = mixed();
+        int pos = 0;
+        auto run = [&](int n) { Stereo o = rig->render(n, [&](int i, float& l, float& r) { g(pos + i, l, r); }, 128); pos += n; emit(o); };
+        run(9000);
+        rig->set("input_spectral_morph_type", float(type)); rig->set("input_spectral_morph_amount", 0.7f); run(20000);
+        rig->set("input_spectral_morph_amount", 0.0f); run(20000);
+        rig->set("input_spectral_morph_type", 0.0f); run(15000);
+        rig->set("input_spectral_morph_type", float(type)); rig->set("input_spectral_morph_amount", 0.6f); run(15000);
+      }
+    }
+    std::fclose(f);
+  }
+
   void testCpu() {
     std::printf("\n== CPU ==\n");
     Rig rig;
@@ -3129,6 +3238,53 @@ namespace {
 int main(int argc, char** argv) {
   std::printf("VialFX engine test\n");
   try {
+    if (argc > 1 && std::string(argv[1]) == "profile") {   // profile [idle|all|<effect id>|<spec>]: for callgrind
+      std::string what = argc > 2 ? argv[2] : "all";
+      Rig rig;
+      rig.controls["oversampling"]->set(argc > 3 ? static_cast<float>(std::atoi(argv[3])) : 1.0f);
+      if (what == "all") {
+        for (int type = 0; type < vital::constants::kNumEffects; ++type)
+          rig.set(vital::FxEffectChain::instanceId(type, 0) + "_on", 1.0f);
+        setFilter(rig, 1, true, 80.0f); setFilter(rig, 2, true, 80.0f);
+      }
+      else if (what == "filters") {
+        setFilter(rig, 1, true, 80.0f); setFilter(rig, 2, true, 80.0f);
+      }
+      else if (what.compare(0, 6, "morph:") == 0) {
+        rig.set("input_spectral_morph_type", static_cast<float>(std::atoi(what.c_str() + 6)));
+        rig.set("input_spectral_morph_amount", 0.7f);
+      }
+      else if (what.compare(0, 3, "ps:") == 0) {   // pitch shifter: ps:<mode>:<semitones>
+        int mode = std::atoi(what.c_str() + 3);
+        const char* colon = std::strchr(what.c_str() + 3, ':');
+        rig.set("pitch_shifter_on", 1.0f);
+        rig.set("pitch_shifter_mode", static_cast<float>(mode));
+        rig.set("pitch_shifter_pitch", colon ? static_cast<float>(std::atof(colon + 1)) : 5.0f);
+      }
+      else if (what.compare(0, 5, "dist:") == 0) {
+        rig.set("input_distortion_type", static_cast<float>(std::atoi(what.c_str() + 5)));
+        rig.set("input_distortion_amount", 0.7f);
+      }
+      else if (what != "idle")
+        rig.set(what + "_on", 1.0f);
+      rig.render(kSampleRate / 4, noise(), 128);
+#ifdef PROFILE_CALLGRIND
+      CALLGRIND_START_INSTRUMENTATION;
+#endif
+      rig.render(kSampleRate / 2, noise(), 128);
+#ifdef PROFILE_CALLGRIND
+      CALLGRIND_STOP_INSTRUMENTATION;
+#endif
+      return 0;
+    }
+    if (argc > 2 && std::string(argv[1]) == "dump") {
+      dumpScenarios(argv[2]);
+      return 0;
+    }
+    if (argc > 1 && std::string(argv[1]) == "bench") {
+      benchAll(argc > 2 ? std::atoi(argv[2]) : 2, argc > 3 ? argv[3] : "");
+      return 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "pack-presets") {
       testPackPresets();
       std::printf("\n%d checks, %d failed\n", g_checks, g_failures);

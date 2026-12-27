@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstring>
+
 #include "fx_tables.h"
 #include "processor.h"
 #include "utils.h"
@@ -172,9 +174,23 @@ namespace vital {
         bool has_modulator = uses_modulator_ && input(kModulatorOn)->source->buffer[0][0] > 0.5f;
 
         // The FM delay line always records, so switching to FM never replays stale audio.
-        for (int i = 0; i < num_samples; ++i) {
-          for (int lane = 0; lane < kLanes; ++lane)
-            history_[(write_index_ + i) & (kFmBufferSize - 1)][lane] = audio[i][lane];
+        {
+          static_assert(sizeof(poly_float) == sizeof(float) * kLanes, "poly_float is kLanes packed floats");
+          int start = write_index_;
+          int remaining = num_samples;
+          const poly_float* source = audio;
+          if (remaining > kFmBufferSize) {   // only the newest kFmBufferSize samples survive
+            source += remaining - kFmBufferSize;
+            start = (start + remaining - kFmBufferSize) & (kFmBufferSize - 1);
+            remaining = kFmBufferSize;
+          }
+          while (remaining > 0) {
+            int chunk = std::min(remaining, kFmBufferSize - start);
+            std::memcpy(history_[start], source, sizeof(float) * kLanes * chunk);
+            source += chunk;
+            remaining -= chunk;
+            start = (start + chunk) & (kFmBufferSize - 1);
+          }
         }
 
         float table_phase = 0.0f, table_bias = 0.0f, table_smooth = 0.0f, table_drive = 0.0f, table_mix = 1.0f;

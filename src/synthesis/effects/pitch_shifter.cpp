@@ -21,13 +21,15 @@ namespace vital {
     float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
     // In-place radix-2 FFT. Forward is e^-i, inverse is e^+i, neither is scaled.
+    // The twiddles are stored per stage, contiguously, so the butterfly loops are plain streams the compiler can
+    // vectorize. The inverse is the forward transform with the real and imaginary arrays swapped.
     class Fft {
       public:
         void init(int n) {
           n_ = n;
           rev_.assign(n, 0);
-          cos_.assign(n / 2, 0.0f);
-          sin_.assign(n / 2, 0.0f);
+          tw_re_.assign(n, 0.0f);
+          tw_im_.assign(n, 0.0f);
           int bits = 0;
           while ((1 << bits) < n)
             ++bits;
@@ -38,13 +40,20 @@ namespace vital {
                 r |= 1 << (bits - 1 - b);
             rev_[i] = r;
           }
-          for (int i = 0; i < n / 2; ++i) {
-            cos_[i] = std::cos(kTwoPi * i / n);
-            sin_[i] = std::sin(kTwoPi * i / n);
+          int offset = 0;
+          for (int len = 2; len <= n; len <<= 1) {
+            int half = len / 2;
+            for (int j = 0; j < half; ++j) {
+              tw_re_[offset + j] = std::cos(kTwoPi * j / len);
+              tw_im_[offset + j] = -std::sin(kTwoPi * j / len);
+            }
+            offset += half;
           }
         }
 
         void run(float* re, float* im, bool inverse) const {
+          if (inverse)
+            std::swap(re, im);
           for (int i = 0; i < n_; ++i) {
             int j = rev_[i];
             if (j > i) {
@@ -52,21 +61,44 @@ namespace vital {
               std::swap(im[i], im[j]);
             }
           }
-          for (int len = 2; len <= n_; len <<= 1) {
-            int half = len / 2, step = n_ / len;
+          // First two stages together: 4-point butterflies (the twiddles are 1 and -i).
+          for (int i = 0; i < n_; i += 4) {
+            float r0 = re[i] + re[i + 1], i0 = im[i] + im[i + 1];
+            float r1 = re[i] - re[i + 1], i1 = im[i] - im[i + 1];
+            float r2 = re[i + 2] + re[i + 3], i2 = im[i + 2] + im[i + 3];
+            float r3 = re[i + 2] - re[i + 3], i3 = im[i + 2] - im[i + 3];
+            re[i] = r0 + r2;
+            im[i] = i0 + i2;
+            re[i + 2] = r0 - r2;
+            im[i + 2] = i0 - i2;
+            // x1 + (-i) * x3
+            re[i + 1] = r1 + i3;
+            im[i + 1] = i1 - r3;
+            re[i + 3] = r1 - i3;
+            im[i + 3] = i1 + r3;
+          }
+          int offset = 3;
+          for (int len = 8; len <= n_; len <<= 1) {
+            const int half = len / 2;
+            const float* __restrict wr = tw_re_.data() + offset;
+            const float* __restrict wi = tw_im_.data() + offset;
             for (int i = 0; i < n_; i += len) {
-              for (int j = 0; j < half; ++j) {
-                float wr = cos_[j * step];
-                float wi = inverse ? sin_[j * step] : -sin_[j * step];
-                int a = i + j, b = a + half;
-                float tr = re[b] * wr - im[b] * wi;
-                float ti = re[b] * wi + im[b] * wr;
-                re[b] = re[a] - tr;
-                im[b] = im[a] - ti;
-                re[a] += tr;
-                im[a] += ti;
+              float* __restrict ar = re + i;
+              float* __restrict ai = im + i;
+              float* __restrict br = ar + half;
+              float* __restrict bi = ai + half;
+              for (int j = 0; j < half; j += 4) {   // half is a multiple of 4: four lanes per step
+                for (int k = 0; k < 4; ++k) {
+                  float tr = br[j + k] * wr[j + k] - bi[j + k] * wi[j + k];
+                  float ti = br[j + k] * wi[j + k] + bi[j + k] * wr[j + k];
+                  br[j + k] = ar[j + k] - tr;
+                  bi[j + k] = ai[j + k] - ti;
+                  ar[j + k] += tr;
+                  ai[j + k] += ti;
+                }
               }
             }
+            offset += half;
           }
         }
 
@@ -75,7 +107,7 @@ namespace vital {
       private:
         int n_ = 0;
         std::vector<int> rev_;
-        std::vector<float> cos_, sin_;
+        std::vector<float> tw_re_, tw_im_;
     };
 
     // Circular buffer with fractional (cubic) reads. Delay 0 is the newest sample; keep delays >= 2.
@@ -352,6 +384,8 @@ namespace vital {
       std::vector<float> win, yin, rin, ola, re, im, yre, yim, cre, cim, ly, lr, gain;
       float scale = 1.0f;
       int in_pos = 0, out_pos = 0, count = 0;
+      bool was_active = false;
+      float ratio_history[4] = { 1.0f, 1.0f, 1.0f, 1.0f };   // the ratio at the last frame boundaries, newest first
 
       void init(int size, int lifter_bins) {
         n = size;
@@ -362,7 +396,8 @@ namespace vital {
         win.assign(n, 0.0f);
         for (int i = 0; i < n; ++i)
           win[i] = 0.5f - 0.5f * std::cos(kTwoPi * i / n);
-        yin.assign(n, 0.0f); rin.assign(n, 0.0f); ola.assign(n, 0.0f);
+        // The input rings hold two frames so that the frames missed while the stage was bypassed can be rebuilt.
+        yin.assign(2 * n, 0.0f); rin.assign(2 * n, 0.0f); ola.assign(n, 0.0f);
         re.assign(n, 0.0f); im.assign(n, 0.0f); cre.assign(n, 0.0f); cim.assign(n, 0.0f);
         yre.assign(half + 1, 0.0f); yim.assign(half + 1, 0.0f);
         ly.assign(half + 1, 0.0f); lr.assign(half + 1, 0.0f); gain.assign(half + 1, 1.0f);
@@ -378,27 +413,57 @@ namespace vital {
         std::fill(rin.begin(), rin.end(), 0.0f);
         std::fill(ola.begin(), ola.end(), 0.0f);
         in_pos = out_pos = count = 0;
+        was_active = false;
       }
 
-      float process(float y, float ref, float ratio) {
+      // active == false: the stage is not needed (the wet signal is not heard, or it equals the reference so the
+      // correction is exactly 1). The output is then just the input delayed by what the frames would delay it, and
+      // no FFT runs. When it turns on again the frames that overlap the current position are rebuilt from the rings,
+      // so the result is what it would have been had the stage run all along.
+      float process(float y, float ref, float ratio, bool active) {
+        const int ring_mask = 2 * n - 1;
         yin[in_pos] = y;
         rin[in_pos] = ref;
-        in_pos = (in_pos + 1) & (n - 1);
+        in_pos = (in_pos + 1) & ring_mask;
         if (++count >= hop) {
           count = 0;
-          frame(ratio);
+          for (int k = 3; k > 0; --k)
+            ratio_history[k] = ratio_history[k - 1];
+          ratio_history[0] = ratio;
+          if (active) {
+            if (!was_active) {
+              // Each missed frame gets the ratio it would have had.
+              for (int k = 3; k > 0; --k)
+                frame(ratio_history[k], k * hop);
+            }
+            frame(ratio, 0);
+            was_active = true;
+          }
+          else if (was_active) {
+            std::fill(ola.begin(), ola.end(), 0.0f);
+            was_active = false;
+          }
         }
-        float out = ola[out_pos];
-        ola[out_pos] = 0.0f;
+        float out;
+        if (was_active) {
+          out = ola[out_pos];
+          ola[out_pos] = 0.0f;
+        }
+        else
+          out = yin[(in_pos - n) & ring_mask];
         out_pos = (out_pos + 1) & (n - 1);
         return out;
       }
 
-      void frame(float ratio) {
+      // back: how many samples earlier than now the frame's window ends (0 = the current frame). The samples of
+      // such a frame that were output already are skipped.
+      void frame(float ratio, int back) {
         const int mask = n - 1;
+        const int ring_mask = 2 * n - 1;
+        const int start = in_pos - n - back;
         for (int i = 0; i < n; ++i) {
-          re[i] = yin[(in_pos + i) & mask] * win[i];
-          im[i] = rin[(in_pos + i) & mask] * win[i];
+          re[i] = yin[(start + i) & ring_mask] * win[i];
+          im[i] = rin[(start + i) & ring_mask] * win[i];
         }
         fft.run(re.data(), im.data(), false);
 
@@ -455,8 +520,8 @@ namespace vital {
           im[n - k] = -im[k];
         }
         fft.run(re.data(), im.data(), true);
-        for (int i = 0; i < n; ++i)
-          ola[(out_pos + i) & mask] += re[i] * win[i] * scale;
+        for (int i = back; i < n; ++i)
+          ola[(out_pos + i - back) & mask] += re[i] * win[i] * scale;
       }
     };
   } // namespace
@@ -565,7 +630,12 @@ namespace vital {
 
         float total_delay = engine_delay;
         if (use_formant) {
-          wet = formant.process(wet, ref_signal, formant_on ? formant_ratio : 1.0f);
+          // The correction is skipped (see Formant::process) when the wet signal is not heard, and in the granular
+          // engines when nothing is shifted: they then return the reference itself, so the correction is 1.
+          const float fr = formant_on ? formant_ratio : 1.0f;
+          bool granular = mode == PitchShifter::kGranular || mode == PitchShifter::kMultibandGranular;
+          bool needed = mix > 1.0e-5f && !(granular && neutral < 1.0e-5f && std::fabs(fr - 1.0f) < 1.0e-5f);
+          wet = formant.process(wet, ref_signal, fr, needed);
           total_delay += static_cast<float>(formant.n);
         }
 

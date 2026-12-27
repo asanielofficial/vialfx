@@ -340,6 +340,18 @@ namespace vital {
           table_data_ = table_->getAllActiveData();
         }
 
+        // Nothing to do (neutral, faded out, not engaged): the output is the input. Only the rings keep recording,
+        // so that engaging later finds the same history as the sample-by-sample path below would have left.
+        if (idle_ && neutral && !vocoding && mix_ <= 0.0f && warm_hops_ == 0 && warm_samples_ == 0 &&
+            !engaged && delay_blend_ <= 0.0f) {
+          passThrough(audio, modulator, out, num_samples, n, hop);
+          return;
+        }
+
+        if (modulator)
+          mod_dirty_ = n;
+        if (vocoding)
+          vout_dirty_ = n;
         for (int i = 0; i < num_samples; ++i) {
           const float target_mix = (neutral || warm_hops_ > 0 || warm_samples_ > 0) ? 0.0f : 1.0f;
           mix_ += std::max(-kMixStep, std::min(target_mix - mix_, kMixStep));
@@ -401,6 +413,59 @@ namespace vital {
       }
 
     private:
+      // Exactly what the main loop of process() does when the stage is idle, neutral and not engaged, without
+      // the per-sample bookkeeping: copy the input, record it in the rings, count the hops, and glide the position.
+      void passThrough(const poly_float* audio, const poly_float* modulator, poly_float* out, int num_samples,
+                       int n, int hop) {
+        const int mask = n - 1;   // FFT sizes are powers of two
+        Channel& left = channels_[0];
+        Channel& right = channels_[1];
+        float* in_l = left.in.data();
+        float* in_r = right.in.data();
+        // The mod and vout rings are only written while something is in them (counted in samples still to clear).
+        if (modulator)
+          mod_dirty_ = n;
+        const bool clear_mod = modulator == nullptr && mod_dirty_ > 0;
+        const bool clear_vout = vout_dirty_ > 0;
+        int w = left.write;   // both channels advance together
+        int silent = silent_run_;
+        for (int i = 0; i < num_samples; ++i) {
+          const float l = audio[i][0], r = audio[i][1];
+          in_l[w] = l;
+          in_r[w] = r;
+          float magnitude = std::fabs(l) + std::fabs(r);
+          if (modulator) {
+            left.mod[w] = modulator[i][0];
+            right.mod[w] = modulator[i][1];
+            magnitude += std::fabs(modulator[i][0]) + std::fabs(modulator[i][1]);
+          }
+          else if (clear_mod) {
+            left.mod[w] = 0.0f;
+            right.mod[w] = 0.0f;
+          }
+          if (clear_vout) {
+            left.vout[w] = 0.0f;
+            right.vout[w] = 0.0f;
+          }
+          silent = magnitude < 1.0e-10f ? std::min(silent + 1, 1 << 30) : 0;
+          out[i] = poly_float(l, r);
+          w = (w + 1) & mask;
+        }
+        if (clear_mod)
+          mod_dirty_ = std::max(0, mod_dirty_ - num_samples);
+        if (clear_vout)
+          vout_dirty_ = std::max(0, vout_dirty_ - num_samples);
+        left.write = w;
+        right.write = w;
+        left.read = (left.read + num_samples) % n;
+        right.read = (right.read + num_samples) % n;
+        silent_run_ = silent;
+        int hops = (hop_count_ + num_samples) / hop;
+        hop_count_ = (hop_count_ + num_samples) % hop;
+        for (int h = 0; h < hops; ++h)
+          position_ += (position_target_ - position_) * 0.4f;
+      }
+
       static constexpr float kPi_ = 3.14159265358979323846f;
 
       static constexpr int kHistoryFrames = 16;
@@ -1075,6 +1140,8 @@ namespace vital {
       bool vocode_prev_ = false;
       bool idle_ = true;       // neutral: no FFT frames run
       int warm_hops_ = 0;      // frames still to run before the wet signal fades in
+      int mod_dirty_ = 0;      // samples of the mod ring that may hold non-zero values (passThrough clears them lazily)
+      int vout_dirty_ = 0;     // the same for the vocoder output ring
       int silent_run_ = 0;     // consecutive samples of digital silence on the inputs
       int mode_ = kNone;
       float amount_ = 0.0f;
