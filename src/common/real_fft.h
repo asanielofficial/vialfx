@@ -20,8 +20,6 @@ namespace vital {
   class RealFft {
     public:
       explicit RealFft(int bits) : n_(1 << bits), m_(n_ / 2) {
-        re_.assign(m_, 0.0f);
-        im_.assign(m_, 0.0f);
         rev_.assign(m_, 0);
         tw_re_.assign(m_, 0.0f);
         tw_im_.assign(m_, 0.0f);
@@ -54,17 +52,19 @@ namespace vital {
 
       int size() const { return n_; }
 
-      void forward(float* data) {
+      // The tables are read-only after construction and the work arrays belong to the calling thread, so one
+      // instance can be used from several threads at once (the wavetable code does, as juce::dsp::FFT allowed).
+      void forward(float* data) const {
         const int m = m_;
+        float* zr = scratch(m);
+        float* zi = zr + m;
         for (int i = 0; i < m; ++i) {   // even samples are the real part, odd the imaginary one (bit-reversed order)
-          re_[rev_[i]] = data[2 * i];
-          im_[rev_[i]] = data[2 * i + 1];
+          zr[rev_[i]] = data[2 * i];
+          zi[rev_[i]] = data[2 * i + 1];
         }
-        butterflies(re_.data(), im_.data());
+        butterflies(zr, zi);
 
         // Split the two interleaved real transforms apart and combine them.
-        const float* zr = re_.data();
-        const float* zi = im_.data();
         data[0] = zr[0] + zi[0];
         data[1] = 0.0f;
         data[n_] = zr[0] - zi[0];
@@ -79,8 +79,10 @@ namespace vital {
         }
       }
 
-      void inverse(float* data) {
+      void inverse(float* data) const {
         const int m = m_;
+        float* zr = scratch(m);
+        float* zi = zr + m;
         // Z[k] = E[k] + i O[k], E = (X[k] + conj X[M-k]) / 2, O = (X[k] - conj X[M-k]) / 2 * e^{+2 pi i k / N}
         for (int k = 0; k < m; ++k) {
           const int j = m - k;
@@ -92,15 +94,15 @@ namespace vital {
           const float or_ = dr * wr - di * wi, oi = dr * wi + di * wr;
           // E + i O
           const int r = rev_[k];
-          re_[r] = er - oi;
-          im_[r] = ei + or_;
+          zr[r] = er - oi;
+          zi[r] = ei + or_;
         }
-        butterflies(re_.data(), im_.data(), true);
+        butterflies(zr, zi, true);
 
         const float scale = 2.0f / n_;
         for (int i = 0; i < m; ++i) {
-          data[2 * i] = re_[i] * scale;
-          data[2 * i + 1] = im_[i] * scale;
+          data[2 * i] = zr[i] * scale;
+          data[2 * i + 1] = zi[i] * scale;
         }
       }
 
@@ -176,8 +178,16 @@ namespace vital {
         }
       }
 
+      // 2 * m floats of per-thread work space.
+      static float* scratch(int m) {
+        thread_local std::vector<float> work;
+        if (static_cast<int>(work.size()) < 2 * m)
+          work.assign(2 * m, 0.0f);
+        return work.data();
+      }
+
       int n_, m_;
-      std::vector<float> re_, im_, tw_re_, tw_im_, post_re_, post_im_;
+      std::vector<float> tw_re_, tw_im_, post_re_, post_im_;
       std::vector<int> rev_;
   };
 } // namespace vital
