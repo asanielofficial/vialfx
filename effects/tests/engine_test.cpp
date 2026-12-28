@@ -3282,6 +3282,27 @@ int main(int argc, char** argv) {
       dumpScenarios(argv[2]);
       return 0;
     }
+    if (argc > 1 && std::string(argv[1]) == "construct") {   // for callgrind: just build the engine
+      Rig rig;
+      return 0;
+    }
+    if (argc > 1 && std::string(argv[1]) == "loadtime") {   // how long building the engine and filling the chain takes
+      auto now = []() { return std::chrono::steady_clock::now(); };
+      auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+        return std::chrono::duration<double, std::milli>(b - a).count(); };
+      for (int rep = 0; rep < 3; ++rep) {
+        auto t0 = now();
+        Rig rig;
+        auto t1 = now();
+        for (int type = 0; type < vital::constants::kNumEffects; ++type)
+          rig.set(vital::FxEffectChain::instanceId(type, 0) + "_on", 1.0f);
+        auto t2 = now();
+        rig.render(256, noise(), 128);
+        auto t3 = now();
+        std::printf("engine %.1f ms, all effects on %.1f ms, first blocks %.1f ms\n", ms(t0, t1), ms(t1, t2), ms(t2, t3));
+      }
+      return 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "bench") {
       benchAll(argc > 2 ? std::atoi(argv[2]) : 2, argc > 3 ? argv[3] : "");
       return 0;

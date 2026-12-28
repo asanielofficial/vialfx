@@ -139,7 +139,10 @@ namespace vital {
 
       force_inline T& at(std::size_t index) {
         VITAL_ASSERT(index >= 0 && index < size());
-        return data_[(start_ + static_cast<int>(index)) % capacity_];
+        int position = start_ + static_cast<int>(index);   // (no division: this runs in the inner loops of graph building)
+        if (position >= capacity_)
+          position -= capacity_;
+        return data_[position];
       }
 
       force_inline T& operator[](std::size_t index) {
@@ -152,7 +155,8 @@ namespace vital {
 
       force_inline void push_back(T entry) {
         data_[end_] = std::move(entry);
-        end_ = (end_ + 1) % capacity_;
+        if (++end_ == capacity_)
+          end_ = 0;
         VITAL_ASSERT(end_ != start_);
       }
 
@@ -265,7 +269,8 @@ namespace vital {
 
       force_inline int size() const {
         VITAL_ASSERT(capacity_ > 0);
-        return (end_ - start_ + capacity_) % capacity_;
+        int length = end_ - start_;
+        return length < 0 ? length + capacity_ : length;
       }
 
       force_inline int capacity() const {

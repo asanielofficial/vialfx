@@ -35,18 +35,20 @@ namespace vital {
           rev_[i] = r;
         }
         const double two_pi = 6.283185307179586476925286766559;
-        int offset = 0;
-        for (int len = 2; len <= m_; len <<= 1) {
-          int half = len / 2;
-          for (int j = 0; j < half; ++j) {
-            tw_re_[offset + j] = static_cast<float>(std::cos(two_pi * j / len));
-            tw_im_[offset + j] = static_cast<float>(-std::sin(two_pi * j / len));
-          }
-          offset += half;
-        }
         for (int k = 0; k <= m_; ++k) {   // e^{-2 pi i k / N}
           post_re_[k] = static_cast<float>(std::cos(two_pi * k / n_));
           post_im_[k] = static_cast<float>(-std::sin(two_pi * k / n_));
+        }
+        // Every stage's twiddles are entries of that table: e^{-2 pi i j / len} = post[j * N / len].
+        int offset = 0;
+        for (int len = 2; len <= m_; len <<= 1) {
+          int half = len / 2;
+          int stride = n_ / len;
+          for (int j = 0; j < half; ++j) {
+            tw_re_[offset + j] = post_re_[j * stride];
+            tw_im_[offset + j] = post_im_[j * stride];
+          }
+          offset += half;
         }
       }
 

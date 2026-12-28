@@ -31,8 +31,8 @@ namespace vital {
       local_order_(kMaxModulationConnections),
       global_feedback_order_(new std::vector<const Feedback*>()),
       global_changes_(new int(0)), local_changes_(0),
-      dependencies_(new CircularQueue<const Processor*>(kMaxModulationConnections)),
-      dependencies_visited_(new CircularQueue<const Processor*>(kMaxModulationConnections)),
+      dependencies_(new ProcessorSet()),
+      dependencies_visited_(new ProcessorSet()),
       dependency_inputs_(new CircularQueue<const Processor*>(kMaxModulationConnections)) { }
 
   ProcessorRouter::ProcessorRouter(const ProcessorRouter& original) :
@@ -211,7 +211,9 @@ namespace vital {
     local_changes_++;
 
     getDependencies(processor);
-    if (dependencies_->size() == 0) {
+    const Processor* context = dependencies_context_;
+    auto isDependency = [&](const Processor* other) { return other != context && dependencies_->contains(other); };
+    if (dependencies_->size() - (context && dependencies_->contains(context) ? 1 : 0) == 0) {
       if (router_)
         router_->reorder(processor);
 
@@ -219,11 +221,32 @@ namespace vital {
     }
 
     int num_processors = static_cast<int>(processors_.size());
+
+    // Usually the processor is already behind everything it depends on (a new processor sits at the end). Look
+    // from the back as far as the processor itself: if nothing it depends on is in between, the order is fine as it is.
+    if (processors_.find(processor) != processors_.end()) {
+      bool ordered = true;
+      for (int i = num_processors - 1; i >= 0; --i) {
+        Processor* current_processor = global_order_->at(i);
+        if (current_processor == processor)
+          break;
+        if (isDependency(current_processor)) {
+          ordered = false;
+          break;
+        }
+      }
+      if (ordered) {
+        if (router_)
+          router_->reorder(processor);
+        return;
+      }
+    }
+
     global_reorder_->clear();
 
     for (int i = 0; i < num_processors; ++i) {
       Processor* current_processor = global_order_->at(i);
-      if (current_processor != processor && dependencies_->contains(current_processor))
+      if (current_processor != processor && isDependency(current_processor))
         global_reorder_->push_back(current_processor);
     }
 
@@ -232,7 +255,7 @@ namespace vital {
 
     for (int i = 0; i < num_processors; ++i) {
       Processor* current_processor = global_order_->at(i);
-      if (current_processor != processor && !dependencies_->contains(current_processor))
+      if (current_processor != processor && !isDependency(current_processor))
         global_reorder_->push_back(current_processor);
     }
 
@@ -245,7 +268,7 @@ namespace vital {
 
   bool ProcessorRouter::isDownstream(const Processor* first, const Processor* second) const {
     getDependencies(second);
-    return dependencies_->contains(first);
+    return first != dependencies_context_ && dependencies_->contains(first);
   }
 
   bool ProcessorRouter::areOrdered(const Processor* first, const Processor* second) const {
@@ -396,6 +419,7 @@ namespace vital {
     dependencies_visited_->clear();
     dependency_inputs_->clear();
     const Processor* context = getContext(processor);
+    dependencies_context_ = context;
 
     dependency_inputs_->ensureSpace();
     dependency_inputs_->push_back(processor);
@@ -403,26 +427,17 @@ namespace vital {
       const Processor* dependency = getContext(dependency_inputs_->at(i));
 
       if (dependency) {
-        if (!dependencies_->contains(dependency)) {
-          dependencies_->ensureSpace();
-          dependencies_->push_back(dependency);
-        }
+        dependencies_->insert(dependency);
 
         for (int j = 0; j < dependency_inputs_->at(i)->numInputs(); ++j) {
           const Input* input = dependency_inputs_->at(i)->ownedInput(j);
-          if (input->source && input->source->owner && !dependencies_visited_->contains(input->source->owner)) {
+          if (input->source && input->source->owner && dependencies_visited_->insert(input->source->owner)) {
             dependency_inputs_->ensureSpace();
             dependency_inputs_->push_back(input->source->owner);
-
-            if (!dependencies_visited_->contains(input->source->owner)) {
-              dependencies_visited_->ensureSpace();
-              dependencies_visited_->push_back(input->source->owner);
-            }
           }
         }
       }
     }
-
-    dependencies_->removeAll(context);
+    // The context itself is not a dependency: callers skip it through dependencies_context_.
   }
 } // namespace vital
