@@ -32,6 +32,4 @@ reserves a **pool of generic effect types** after the built-in ones (types 17..2
 
 ## What is verified
 
-`engine_test ultracomb-pack <library>`: the Ultracomb pack, driven through the C interface, matches the built-in effect in
-the engine to better than -80 dB (the largest difference is float rounding from the separate build, amplified by the
-all-pass chains; the engine passthrough itself is exact to 1e-8).
+`engine_test ultracomb-pack <library>`: the Ultracomb pack, driven through the C interface (including its own panel, format 2), loads and draws; it replaced the built-in effect.

@@ -191,6 +191,8 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
   notches keeps sliding across the spectrum. Flanging and Chaos (delay of the wet and dry paths, up to 2.5 s), Phasing,
   Speed (-30 to +30 Hz shift, which moves the notches), Multiplier (1 to 8 stages), Strength, and Low and High Cut so
   only the band between them is processed. The display shows the response and animates with Speed.
+
+> **Ultracomb is an effect pack.** It is no longer built in: install the Ultracomb pack with VialLauncher (it is installed by default with VialFX and VialSynth) or from the VialEffects releases. It then appears in the effects list like any other effect, with its own panel. Presets and projects saved with the old built-in Ultracomb load into the pack; if the pack is not installed, the slot shows "MISSING: ULTRACOMB" and keeps the settings.
 - **New distortions:** Tube (asymmetric, even harmonics), Saturator (smooth cubic) and Overdrive (exponential soft
   clip). Overdrive has a **Stages** knob (1 to 8, with eight ticks around it) that runs the signal through that many
   clipping stages in a row; it can be modulated.
