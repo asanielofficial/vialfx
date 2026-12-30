@@ -1665,8 +1665,8 @@ namespace {
                     { "modulations", json::array({ { { "source", "lfo_1" }, { "destination", "ultracomb_flanging" } } }) },
                     { "effect_chain", json::array({ token, copy_token }) } };
     vial_packs::fromPortable(legacy, layout);
-    check(legacy["packfx0_on"] == 1.0 && legacy["packfx0_p0"].get<float>() == 0.35f &&
-          std::fabs(legacy["packfx0_2_p4"].get<float>() - std::sqrt(5.0f / 200.0f)) < 1.0e-6f &&
+    check(legacy["packfx0_on"] == 1.0 && legacy["packfx0_p0"].get<float>() == 0.7f &&
+          std::fabs(legacy["packfx0_2_p4"].get<float>() - std::sqrt(5.0f / 30.0f)) < 1.0e-6f &&
           legacy["modulations"][0]["destination"] == "packfx0_p2" && !legacy.count("ultracomb_on"),
           "a preset with the old built-in Ultracomb loads into the pack's slot");
     check(legacy["effect_chain"][0] == token && legacy["effect_chain"][1] == copy_token, "its chain entries follow the pack");
