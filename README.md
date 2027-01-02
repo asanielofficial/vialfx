@@ -19,7 +19,7 @@ output. It is built from GPLv3 synthesizer source code (see [NOTICE.md](NOTICE.m
 | macOS (Apple silicon and Intel) | yes | yes | yes | yes |
 | Linux (x64) | yes | yes | yes | n/a |
 
-The current stable version is [**VialFX 1.6**](https://github.com/asanielofficial/vialfx/releases/latest). Each
+The current stable version is [**VialFX 1.7**](https://github.com/asanielofficial/vialfx/releases/latest). Each
 format is a separate zip. AU and LV2 are lightly tested in real hosts; please report problems.
 
 The newest `main` commit that built on all three platforms is published as the
@@ -188,7 +188,7 @@ target). The stage is a Hann-windowed overlap-add FFT (75% overlap) between the 
   scale file for microtonal tuning, MPE and bend range, glide, A4 reference, and what slide and pressure control).
   Every copy has its own settings and follows the same incoming MIDI.
 - **Ultracomb:** a flanger, a phaser and a frequency shifter in series, stacked up to eight times, so the comb of
-  notches keeps sliding across the spectrum. Flanging and Chaos (delay of the wet and dry paths, up to 2.5 s), Phasing,
+  notches keeps sliding across the spectrum. Flanging and Chaos (delay of the wet and dry paths, up to 20 ms), Phasing,
   Speed (-30 to +30 Hz shift, which moves the notches), Multiplier (1 to 8 stages), Strength, and Low and High Cut so
   only the band between them is processed. The display shows the response and animates with Speed.
 

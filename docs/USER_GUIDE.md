@@ -74,8 +74,8 @@ Ultracomb stacks a flanger, a phaser and a frequency shifter in series, so the c
 sliding across the spectrum without an LFO. The display shows the frequency response and animates (slowed down)
 when **Speed** is not zero.
 
-- **Flanging** and **Chaos** (0 to 2.5 s): the delay of the wet path and of the dry path. Short values (about
-  1 to 20 ms) give the comb; the difference between the two detunes it.
+- **Flanging** and **Chaos** (0 to 20 ms): the delay of the wet path and of the dry path. They set the comb; the
+  difference between the two detunes it.
 - **Phasing:** the phaser. Raising it lowers the all-pass centre frequency and widens it (nine notches); at 0 it
   does nothing.
 - **Speed** (-30 to +30 Hz): shifts the wet path's frequency. This is what moves the notches; at 0 the pattern stands still.
@@ -84,7 +84,7 @@ when **Speed** is not zero.
 - **Low Cut** and **High Cut:** only the band between them is processed; the bass and the air pass through unchanged.
 
 The default settings leave the sound unchanged. Try Flanging around 1 to 5 ms with a Speed of +2 to +10 Hz and a
-Multiplier of 3 or more. High Multiplier values with long delays use more memory and CPU.
+Multiplier of 3 or more.
 
 ## Modulation
 
